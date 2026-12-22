@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { listEvents } from '@/shared/gamification'
 import { matchRoute, navigate, usePath } from '@/shared/lib/router'
-import { ToastHost } from '@/shared/ui'
+import { clearToasts, ToastHost } from '@/shared/ui'
 import { finishWorkout, listPlans, listSessions, savePlan, startWorkout, updateSet } from './data'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
@@ -150,4 +150,28 @@ it('explains the values of a plan only when editing it', async () => {
   navigate('/academia/ficha/nova')
   expect(await screen.findByRole('heading', { name: 'Nova ficha' })).toBeInTheDocument()
   expect(screen.queryByText(/^Repetições e carga valem/)).toBeNull()
+})
+
+it('offers a discarded workout again when the one that was in the way ends', async () => {
+  await savePlan(plan)
+  const first = (await startWorkout('A'))!.session
+  await updateSet(first.id, 'e', 0, { done: true })
+  const user = open(`/academia/treino/${first.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Descartar treino' }))
+  await screen.findByText('Treino descartado')
+  const second = (await startWorkout('A'))!.session
+  await updateSet(second.id, 'e', 0, { done: true })
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await screen.findByText('Conclua primeiro o treino em andamento')
+
+  // The message is long gone when the other workout ends.
+  act(clearToasts)
+  act(() => navigate(`/academia/treino/${second.id}`))
+  await user.click(await screen.findByRole('button', { name: 'Concluir treino' }))
+  await screen.findByText(/^Treino concluído/)
+  await user.click(screen.getByRole('button', { name: 'Desfazer: Treino descartado antes' }))
+  await waitFor(() => expect(window.location.hash).toBe(`#/academia/treino/${first.id}`))
+  const sessions = await listSessions()
+  expect(sessions.find((s) => s.id === first.id)).toMatchObject({ finishedAt: null, exercises: [{ sets: [{ done: true }, { done: false }] }] })
+  expect(sessions.find((s) => s.id === second.id)!.finishedAt).not.toBeNull()
 })

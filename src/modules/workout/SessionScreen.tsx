@@ -23,10 +23,25 @@ import {
 } from './data'
 import { RestBar, useRest } from './RestBar'
 
+/** Undo of a discarded workout, refused because of the one in progress. That may take longer than a message stays. */
+let waiting: (() => Promise<void>) | null = null
+
 /** Runs an undo that brings a workout back, then opens it. When refused, the undo stays at hand. */
-async function bringBack(id: string, undo: () => Promise<boolean>) {
-  if (await undo()) navigate(`/academia/treino/${id}`)
-  else showToast('Conclua primeiro o treino em andamento', { undo: () => bringBack(id, undo) })
+async function bringBack(id: string, undo: () => Promise<boolean>, isDiscarded = false) {
+  const retry = () => bringBack(id, undo, isDiscarded)
+  if (await undo()) {
+    if (isDiscarded) waiting = null
+    navigate(`/academia/treino/${id}`)
+    return
+  }
+  if (isDiscarded) waiting = retry
+  showToast('Conclua primeiro o treino em andamento', { undo: retry })
+}
+
+/** Offers the refused undo again, now that no workout is in progress. Goes before the message of what just ended. */
+function offerWaiting() {
+  if (waiting) showToast('Treino descartado antes', { undo: waiting })
+  waiting = null
 }
 
 const KEEP_ONE_DONE = 'O treino precisa de uma série feita. Para apagá-lo, use Excluir treino.'
@@ -58,6 +73,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
     const [done, total] = [countDone(session), countSets(session)]
     // Sets that were typed but not marked don't count: say it while it is easy to undo.
     const text = done < total ? `Treino concluído, ${done} de ${plural(total, 'série marcada', 'séries marcadas')}` : 'Treino concluído'
+    offerWaiting()
     showToast(text, { undo: () => bringBack(session.id, () => reopenWorkout(session.id)) })
     navigate('/academia', { replace: true })
   }
@@ -65,7 +81,8 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   async function remove() {
     navigate('/academia', { replace: true })
     const undo = await deleteSession(session.id)
-    showToast(inProgress ? 'Treino descartado' : 'Treino excluído', { undo: () => bringBack(session.id, undo) })
+    if (inProgress) offerWaiting()
+    showToast(inProgress ? 'Treino descartado' : 'Treino excluído', { undo: () => bringBack(session.id, undo, inProgress) })
   }
 
   return (
@@ -109,7 +126,7 @@ interface ExerciseCardProps {
   onMarked: (setId: string, done: boolean) => void
 }
 
-const ROW = 'grid grid-cols-[1.25rem_1fr_1fr_3.5rem] items-center gap-2'
+const ROW = 'grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)_56px] items-center gap-2'
 
 function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
@@ -127,8 +144,8 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
 
   return (
     <li className="bg-surface rounded-card p-3">
-      <div className="flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 py-2 text-lg font-bold break-words">{name}</h2>
+      <div className="flex flex-wrap items-start gap-x-3">
+        <h2 className="min-w-0 grow basis-32 py-2 text-lg font-bold break-words">{name}</h2>
         <Link
           to={`/academia/historico/${exerciseId}/${sessionId}`}
           aria-label={`Ver histórico de ${name}`}
@@ -141,7 +158,7 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
       <div aria-hidden="true" className={`${ROW} text-muted mt-2 mb-1 text-center text-sm font-semibold`}>
         <span />
         <span>kg</span>
-        <span>Repetições</span>
+        <span className="truncate">Repetições</span>
         <span>Feita</span>
       </div>
       <ol className="grid gap-2">

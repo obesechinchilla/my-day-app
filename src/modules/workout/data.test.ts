@@ -276,3 +276,15 @@ it('never leaves a finished workout without a done set', async () => {
   await db.workoutSessions.update('s', { finishedAt: null })
   expect(await updateSet('s', 'bench', 1, { done: false })).toBe(true)
 })
+
+it('puts removed sets back in order, whichever undo comes first', async () => {
+  for (const olderFirst of [true, false]) {
+    const id = `order-${olderFirst}`
+    await addPast(id, '2025-01-01', [set(10, 10), set(10, 20), set(10, 30)])
+    const older = await removeLastSet(id, 'bench')
+    const newer = await removeLastSet(id, 'bench')
+    if (!older || !newer) throw new Error('refused')
+    for (const undo of olderFirst ? [older, newer] : [newer, older]) await undo()
+    expect((await setsOf(id)).map((s) => s.load)).toEqual([10, 20, 30])
+  }
+})

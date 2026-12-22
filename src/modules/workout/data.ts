@@ -86,7 +86,24 @@ export interface PlanErrors {
   exercises: Record<string, Partial<Record<'name' | 'sets' | 'reps' | 'load', string>>>
 }
 
-export const blankExercise = (): ExerciseDraft => ({ id: newId(), name: '', sets: '3', reps: '10', load: '' })
+type DraftValues = Pick<ExerciseDraft, 'sets' | 'reps' | 'load'>
+const DEFAULT_VALUES: DraftValues = { sets: '3', reps: '10', load: '' }
+
+export const blankExercise = (): ExerciseDraft => ({ id: newId(), name: '', ...DEFAULT_VALUES })
+
+/**
+ * Names the exercise. Values nobody typed (the defaults, or `filled` by an earlier choice) become
+ * those of the last time it was trained.
+ */
+export function chooseExercise(draft: ExerciseDraft, { name, last }: KnownExercise, filled?: DraftValues): ExerciseDraft {
+  const isUntouched = [DEFAULT_VALUES, filled].some(
+    (v) => v && v.sets === draft.sets && v.reps === draft.reps && v.load === draft.load,
+  )
+  if (!isUntouched) return { ...draft, name }
+  // A plan needs at least one repetition.
+  return { ...draft, name, reps: last?.reps ? toInput(last.reps) : DEFAULT_VALUES.reps, load: toInput(last?.load ?? null) }
+}
+
 export const blankPlan = (): PlanDraft => ({ id: newId(), name: '', exercises: [blankExercise()] })
 
 export const toDraft = (plan: WorkoutPlan): PlanDraft => ({
@@ -271,17 +288,21 @@ export const addSet = (sessionId: string, exerciseId: string) =>
 /** Keeps at least one set. Returns the undo, or false when refused for the same reason as in `updateSet`. */
 export async function removeLastSet(sessionId: string, exerciseId: string): Promise<(() => Promise<void>) | false> {
   let removed: SessionSet | undefined
+  let index = 0
   let refused = false
   await changeSets(sessionId, exerciseId, (sets, session) => {
     const last = sets.at(-1)
     if (!last || sets.length <= 1) return
     refused = isLastDone(session, last)
-    if (!refused) removed = sets.pop()
+    if (refused) return
+    removed = sets.pop()
+    index = sets.length
   })
   if (refused) return false
   return () =>
     changeSets(sessionId, exerciseId, (sets) => {
-      if (removed) sets.push(removed)
+      // In its own place: undos of two removals can come in any order.
+      if (removed) sets.splice(index, 0, removed)
     })
 }
 
@@ -395,6 +416,39 @@ export async function exerciseHistory(exerciseId: string): Promise<ExerciseHisto
     if (load > 0 && load >= (history.best?.load ?? 0)) history.best = { load, day }
   }
   return history
+}
+
+export interface KnownExercise {
+  /** Latest spelling. */
+  name: string
+  /** First set done the last time it was trained; null when it never was. */
+  last: SessionSet | null
+}
+
+/** Exercises of every plan and workout, latest used first. A renamed one appears only with its latest name. */
+export async function listKnownExercises(): Promise<KnownExercise[]> {
+  const [sessions, plans] = await Promise.all([listSessions(), listPlans()])
+  const uses = [
+    ...sessions.map((s) => ({ at: s.startedAt, exercises: s.exercises.map((e) => ({ id: e.exerciseId, name: e.name })) })),
+    ...plans.map((p) => ({ at: p.updatedAt, exercises: p.exercises })),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+
+  const keys = new Map<string, string>()
+  const known = new Map<string, KnownExercise>()
+  for (const { id, name } of uses.flatMap((use) => use.exercises)) {
+    if (keys.has(id)) continue
+    const key = normalize(name)
+    keys.set(id, key)
+    if (!known.has(key)) known.set(key, { name, last: null })
+  }
+  for (const session of sessions) {
+    if (session.finishedAt === null) continue
+    for (const { exerciseId, sets } of session.exercises) {
+      const exercise = known.get(keys.get(exerciseId)!)
+      if (exercise) exercise.last ??= sets.find((s) => s.done) ?? null
+    }
+  }
+  return [...known.values()]
 }
 
 /* ---------- Rest between sets ---------- */

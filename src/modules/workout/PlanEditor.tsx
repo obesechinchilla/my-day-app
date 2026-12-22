@@ -2,8 +2,21 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { WorkoutPlan } from '@/shared/db'
 import { navigate } from '@/shared/lib/router'
 import { useDraft } from '@/shared/lib/useDraft'
-import { Button, ChevronLeftIcon, IconButton, PageHeader, PlusIcon, showToast, TextField, TrashIcon } from '@/shared/ui'
-import { blankExercise, blankPlan, deletePlan, savePlan, toDraft, type ExerciseDraft, type PlanErrors } from './data'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { Button, ChevronLeftIcon, clearToasts, IconButton, PageHeader, PlusIcon, showToast, TextField, TrashIcon } from '@/shared/ui'
+import {
+  blankExercise,
+  blankPlan,
+  chooseExercise,
+  deletePlan,
+  listKnownExercises,
+  savePlan,
+  toDraft,
+  type ExerciseDraft,
+  type KnownExercise,
+  type PlanErrors,
+} from './data'
+import { ExerciseNameField } from './ExerciseNameField'
 
 /** Creates a plan, or edits `plan`. What is typed is kept as a draft until saved or discarded. */
 export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
@@ -11,6 +24,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   const [draft, setDraft, clearDraft] = useDraft(`workout-plan:${plan?.id ?? 'nova'}`, initial)
   const [errors, setErrors] = useState<PlanErrors | null>(null)
   const [addedId, setAddedId] = useState<string>()
+  const known = useLiveQuery(listKnownExercises) ?? []
   const form = useRef<HTMLFormElement>(null)
   /** For undo buttons, which run after later edits. */
   const latest = useRef(draft)
@@ -42,13 +56,18 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   function remove(exercise: ExerciseDraft, index: number) {
     setExercises(draft.exercises.filter((e) => e.id !== exercise.id))
     showToast('Exercício removido', {
-      undo: () => setDraft({ ...latest.current, exercises: latest.current.exercises.toSpliced(index, 0, exercise) }),
+      undo: () => {
+        const { exercises } = latest.current
+        if (exercises.some((e) => e.id === exercise.id)) return
+        setDraft({ ...latest.current, exercises: exercises.toSpliced(index, 0, exercise) })
+      },
     })
   }
 
   function discardChanges() {
     clearDraft(initial)
     setErrors(null)
+    clearToasts()
     showToast('Alterações descartadas', { undo: () => setDraft(draft) })
   }
 
@@ -58,6 +77,8 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
     setErrors(problems)
     if (problems) return
     clearDraft(initial)
+    // An earlier undo would write this plan back as a draft.
+    clearToasts()
     showToast('Ficha salva')
     navigate('/academia', { replace: true })
   }
@@ -66,6 +87,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
     navigate('/academia', { replace: true })
     const undo = await deletePlan(id)
     clearDraft(initial)
+    clearToasts()
     showToast('Ficha excluída', { undo })
   }
 
@@ -92,6 +114,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
             <ExerciseFields
               key={exercise.id}
               exercise={exercise}
+              known={known}
               index={index}
               isLast={index === draft.exercises.length - 1}
               errors={errors?.exercises[exercise.id]}
@@ -130,6 +153,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
 
 interface ExerciseFieldsProps {
   exercise: ExerciseDraft
+  known: KnownExercise[]
   index: number
   isLast: boolean
   errors?: PlanErrors['exercises'][string]
@@ -139,9 +163,21 @@ interface ExerciseFieldsProps {
   onRemove: () => void
 }
 
-function ExerciseFields({ exercise, index, isLast, errors, autoFocus, onChange, onMove, onRemove }: ExerciseFieldsProps) {
+function ExerciseFields({ exercise, known, index, isLast, errors, autoFocus, onChange, onMove, onRemove }: ExerciseFieldsProps) {
   const position = `exercício ${index + 1}`
-  const field = (key: 'name' | 'sets' | 'reps' | 'load') => ({
+  const values = useRef<HTMLDivElement>(null)
+  /** What the last suggestion filled in, so choosing another one can replace it. */
+  const filled = useRef<ExerciseDraft>(undefined)
+
+  function pick(name: string) {
+    const next = chooseExercise(exercise, known.find((e) => e.name === name) ?? { name, last: null }, filled.current)
+    if (next.reps !== exercise.reps || next.load !== exercise.load) filled.current = next
+    onChange(next)
+    // The values are often right already: shows them and closes the keyboard, one Tab away from "Séries".
+    values.current?.focus()
+  }
+
+  const field = (key: 'sets' | 'reps' | 'load') => ({
     value: exercise[key],
     error: errors?.[key],
     onChange: (e: { target: { value: string } }) => onChange({ ...exercise, [key]: e.target.value }),
@@ -150,7 +186,7 @@ function ExerciseFields({ exercise, index, isLast, errors, autoFocus, onChange, 
     <li className="bg-surface rounded-card p-4">
       <fieldset>
         <legend className="sr-only">Exercício {index + 1}</legend>
-        <div className="mb-1 flex items-center">
+        <div className="mb-1 flex flex-wrap items-center">
           <span aria-hidden="true" className="text-muted flex-1 font-semibold">
             {index + 1}
           </span>
@@ -170,8 +206,21 @@ function ExerciseFields({ exercise, index, isLast, errors, autoFocus, onChange, 
           />
           <IconButton label={`Remover ${position}`} icon={TrashIcon} className="-mr-2" onClick={onRemove} />
         </div>
-        <TextField label="Exercício" placeholder="Ex.: Supino" autoFocus={autoFocus} {...field('name')} />
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <ExerciseNameField
+          value={exercise.name}
+          error={errors?.name}
+          autoFocus={autoFocus}
+          own={known.map((e) => e.name)}
+          onChange={(name) => onChange({ ...exercise, name })}
+          onPick={pick}
+        />
+        <div
+          ref={values}
+          role="group"
+          aria-label={`Séries, repetições e carga de ${exercise.name || position}`}
+          tabIndex={-1}
+          className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-2"
+        >
           <TextField label="Séries" inputMode="numeric" {...field('sets')} />
           <TextField label="Repetições" inputMode="numeric" {...field('reps')} />
           <TextField label="Carga (kg)" inputMode="decimal" {...field('load')} />
