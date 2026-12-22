@@ -17,6 +17,7 @@ export function showToast(message: string, options: { undo?: () => unknown } = {
   store.set([...kept, { id: nextId++, message, undo: options.undo }])
 }
 
+/** For when an earlier undo no longer makes sense, e.g. after saving or replacing everything. */
 export const clearToasts = () => store.set([])
 
 const remove = (id: number) => store.set(store.get().filter((t) => t.id !== id))
@@ -38,6 +39,7 @@ function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; lat
       {undo && (
         <button
           type="button"
+          data-keep-page
           aria-label={latest ? undefined : `Desfazer: ${message}`}
           className="min-h-11 shrink-0 rounded-xl px-3 font-bold underline underline-offset-4"
           onClick={async () => {
@@ -57,6 +59,8 @@ export function ToastHost() {
   return (
     <div
       role="status"
+      // Reads only the new message, not the one still on screen.
+      aria-atomic="false"
       className="pointer-events-none fixed right-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-3 z-30 flex flex-col items-start gap-2 md:right-auto md:bottom-6 md:left-28"
     >
       {toasts.map((toast, i) => (

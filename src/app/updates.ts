@@ -4,8 +4,8 @@ const INSTALL_TIMEOUT_MS = 30_000
 /** A newer version took over after this page was loaded. */
 let ready = false
 
-/** Something is being typed or a panel is open: a reload would get in the way, even with drafts saved. */
-const isBusy = () => document.querySelector('dialog[open]') !== null || document.activeElement?.matches('input, textarea, select') === true
+/** Something is being typed, a panel is open or an undo is on offer (`data-keep-page`): a reload would lose it. */
+const isBusy = () => document.querySelector('dialog[open], [data-keep-page]') !== null || document.activeElement?.matches('input, textarea, select') === true
 
 /**
  * An app on the iPhone's Home Screen can stay in memory for days without loading the page again.

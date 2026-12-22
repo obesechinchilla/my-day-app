@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, matchRoute, usePath } from '@/shared/lib/router'
-import { EmptyState, PageHeader, PencilIcon, Sheet, ToastHost } from '@/shared/ui'
+import { EmptyState, PageHeader, PencilIcon, Sheet } from '@/shared/ui'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
 import { Navigation } from './Navigation'
@@ -85,7 +85,6 @@ export function App() {
           <Capture onDone={() => setCapturing(false)} />
         </Sheet>
       )}
-      <ToastHost />
       <ErrorBoundary silent resetKey={path}>
         <Rewards />
       </ErrorBoundary>

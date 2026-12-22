@@ -60,7 +60,8 @@ describe('settings', () => {
     await upload(text)
     await userEvent.click(await screen.findByRole('button', { name: 'Trocar pelos dados da cópia' }))
     await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['from-backup']))
-    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
     await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['current']))
   })
   it('explains a bad file and changes nothing', async () => {

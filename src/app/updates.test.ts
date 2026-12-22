@@ -31,7 +31,10 @@ it('changes to the new version only out of sight, with nothing being typed', () 
   document.querySelector('input')!.focus()
   show('hidden')
   expect(reload).not.toHaveBeenCalled()
-  document.querySelector('input')!.blur()
+  document.body.innerHTML = '<button data-keep-page>Desfazer</button>'
+  show('hidden')
+  expect(reload).not.toHaveBeenCalled()
+  document.body.innerHTML = ''
   show('hidden')
   expect(reload).toHaveBeenCalledOnce()
 })

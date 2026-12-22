@@ -165,6 +165,15 @@ it('sums the shopping list, without touching what was already bought', async () 
   expect([formatGrams(800), formatGrams(1500)]).toEqual(['800 g', '1,5 kg'])
 })
 
+it('undoes one of two additions without losing the other', async () => {
+  const undoFirst = await addToShopping([{ name: 'Frango', grams: 500 }])
+  const undoSecond = await addToShopping([{ name: 'Frango', grams: 300 }])
+  await undoFirst()
+  expect(await listShopping()).toMatchObject([{ name: 'Frango', grams: 300 }])
+  await undoSecond()
+  expect(await listShopping()).toMatchObject([{ grams: null }])
+})
+
 /* ---------- Screens ---------- */
 
 function Page() {

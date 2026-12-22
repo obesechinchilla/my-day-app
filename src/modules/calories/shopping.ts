@@ -14,12 +14,17 @@ export async function listShopping(): Promise<ShoppingItem[]> {
   )
 }
 
-/** Undoes only what was added, so items written or checked in the meantime stay. */
+const round = (grams: number) => Math.round(grams * 10) / 10
+
+/** Takes back only the weight that was added, so anything written, summed or checked since then stays. */
 const removeAdded = (added: ShoppingItem[], before: Map<string, ShoppingItem>) => () =>
   db.transaction('rw', db.shoppingItems, async () => {
-    for (const { id } of added) {
+    for (const { id, grams } of added) {
+      const item = await db.shoppingItems.get(id)
+      if (!item) continue
       const old = before.get(id)
-      if (old) await db.shoppingItems.update(id, { grams: old.grams })
+      const left = round((item.grams ?? 0) - ((grams ?? 0) - (old?.grams ?? 0)))
+      if (left > 0 || old) await db.shoppingItems.update(id, { grams: left > 0 ? left : null })
       else await db.shoppingItems.delete(id)
     }
   })
@@ -34,7 +39,7 @@ export async function addToShopping(entries: { name: string; grams: number | nul
       const key = normalize(name)
       if (!key) continue
       const item = open.get(key) ?? { id: newId(), name: name.trim(), grams: null, checkedAt: null, createdAt: nowIso() }
-      const sum = grams === null ? item.grams : Math.round(((item.grams ?? 0) + grams) * 10) / 10
+      const sum = grams === null ? item.grams : round((item.grams ?? 0) + grams)
       const next = { ...item, grams: sum }
       open.set(key, next)
       added.set(key, next)

@@ -5,7 +5,7 @@ import {
 import { formatDay, toDay } from '@/shared/lib/dates'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { Button, PageHeader, Sheet, showToast, Switch } from '@/shared/ui'
+import { Button, clearToasts, PageHeader, Sheet, showToast, Switch } from '@/shared/ui'
 import { BackupButton } from './BackupButton'
 import { playRewardSound, SOUND_KEY } from './sound'
 import { UpdateSection } from './UpdateSection'
@@ -21,8 +21,9 @@ export function SettingsScreen() {
   const [pending, setPending] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
-  /** What an import replaced. Stays until this screen is left, longer than the message with "Desfazer". */
+  /** What an import replaced. Stays until this screen is left. */
   const [replaced, setReplaced] = useState<Backup | null>(null)
+  const [goingBack, setGoingBack] = useState(false)
 
   async function readFile(file: File) {
     setError(null)
@@ -36,6 +37,8 @@ export function SettingsScreen() {
   async function putBack(before: Backup) {
     await restoreBackup(before)
     setReplaced(null)
+    setGoingBack(false)
+    showToast('Dados de antes de volta')
   }
 
   async function confirmImport(backup: Backup) {
@@ -45,8 +48,10 @@ export function SettingsScreen() {
     try {
       const before = await createBackup()
       await restoreBackup(backup, { fromFile: true })
+      // An undo from before would write into the imported data.
+      clearToasts()
       setReplaced(before)
-      showToast('Dados importados', { undo: () => putBack(before) })
+      showToast('Dados importados')
     } catch {
       setError('Não foi possível importar. Seus dados atuais não mudaram.')
     } finally {
@@ -88,7 +93,7 @@ export function SettingsScreen() {
             />
           </div>
           {replaced && (
-            <Button variant="ghost" className="mt-2" onClick={() => void putBack(replaced)}>
+            <Button variant="ghost" className="mt-2" data-keep-page onClick={() => setGoingBack(true)}>
               Voltar aos dados de antes
             </Button>
           )}
@@ -129,6 +134,17 @@ export function SettingsScreen() {
         <UpdateSection />
       </div>
 
+      {replaced && goingBack && (
+        <Sheet title="Voltar aos dados de antes?" onClose={() => setGoingBack(false)}>
+          <p>Volta tudo como estava antes de importar. O que você registrou depois da importação sai.</p>
+          <div className="mt-5 grid gap-2">
+            <Button onClick={() => void putBack(replaced)}>Voltar aos dados de antes</Button>
+            <Button variant="ghost" onClick={() => setGoingBack(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </Sheet>
+      )}
       {pending && (
         <Sheet title="Trocar os dados deste aparelho?" onClose={() => setPending(null)}>
           <p>

@@ -4,7 +4,7 @@ import { newId } from '@/shared/lib/id'
 import { navigate } from '@/shared/lib/router'
 import { decimalText, formatNumber } from '@/shared/lib/text'
 import { forgetDraft, useDraft } from '@/shared/lib/useDraft'
-import { Button, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
+import { Button, clearToasts, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { kcalByWeight } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError, type FoodText } from './FoodFields'
 import { PortionTotals } from './PortionTotals'
@@ -49,6 +49,8 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       if (found) return setErrors(found)
       clearDraft(initial)
       clearIngredientDrafts(draft.ingredients)
+      // An undo of this editor, tapped now, would bring back a draft of what was just saved.
+      clearToasts()
       showToast('Receita salva')
       navigate(`/calorias/receitas/${draft.id}`, { replace: true })
     } finally {
