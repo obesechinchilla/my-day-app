@@ -1,0 +1,65 @@
+import Dexie from 'dexie'
+import { describe, expect, it } from 'vitest'
+import { BackupError, createBackup, db, parseBackup, restoreBackup } from '.'
+import { AppDatabase } from './database'
+import { BASE_INDEXES, migrateDump, MIGRATIONS, type Migration } from './migrations'
+import { TABLES } from './tables'
+
+const at = '2026-12-22T12:00:00.000Z'
+const note = { id: 'n1', body: 'Oi', title: '', tags: ['casa'], createdAt: at, updatedAt: at }
+
+describe('backup', () => {
+  it('exports and imports everything unchanged', async () => {
+    await db.notes.add(note)
+    await db.tasks.add({ id: 't1', title: 'Pagar conta', day: '2026-12-22', time: null, completedAt: null, createdAt: at })
+    const text = JSON.stringify(await createBackup())
+    await db.notes.clear()
+    await db.tasks.update('t1', { title: 'Outra' })
+    await restoreBackup(parseBackup(text))
+    expect(await db.notes.toArray()).toEqual([note])
+    expect((await db.tasks.get('t1'))!.title).toBe('Pagar conta')
+  })
+  it('replaces data that is not in the backup', async () => {
+    const empty = JSON.stringify(await createBackup())
+    await db.notes.add(note)
+    await restoreBackup(parseBackup(empty))
+    expect(await db.notes.count()).toBe(0)
+  })
+  it.each([
+    ['not JSON', 'nope'],
+    ['null', 'null'],
+    ['another file', '{"a":1}'],
+    ['a newer version', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 999, tables: {} })],
+    ['a bad row', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [{ ...note, tags: 'x' }] } })],
+    ['a bad day', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { tasks: [{ id: 't', title: '', day: '2026-02-30', time: null, completedAt: null, createdAt: at }] } })],
+    ['a non-list', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: {} } })],
+  ])('rejects %s', (_, text) => expect(() => parseBackup(text)).toThrow(BackupError))
+})
+
+describe('migrations', () => {
+  const sample: Migration[] = [
+    {
+      version: 2,
+      indexes: { notes: 'id, updatedAt, pinned' },
+      migrate: (dump) => ({ ...dump, notes: (dump.notes ?? []).map((n) => ({ ...(n as object), pinned: 0 })) }),
+    },
+  ]
+  it('upgrades an existing database without losing data', async () => {
+    const old = new AppDatabase('migration-test', [])
+    await old.notes.add(note)
+    old.close()
+    const upgraded = new AppDatabase('migration-test', sample)
+    expect(await upgraded.notes.toArray()).toEqual([{ ...note, pinned: 0 }])
+    upgraded.close()
+    await Dexie.delete('migration-test')
+  })
+  it('applies the same function to old backups, only for newer versions', () => {
+    expect(migrateDump({ notes: [note] }, 1, sample)).toEqual({ notes: [{ ...note, pinned: 0 }] })
+    expect(migrateDump({ notes: [note] }, 2, sample)).toEqual({ notes: [note] })
+  })
+  it('ends with the indexes declared in TABLES', () => {
+    const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })
+    const declared = Object.fromEntries(Object.entries(TABLES).map(([name, t]) => [name, t.indexes]))
+    expect(Object.fromEntries(Object.entries(final).filter(([, v]) => v !== null))).toEqual(declared)
+  })
+})

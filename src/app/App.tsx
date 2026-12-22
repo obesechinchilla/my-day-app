@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, matchRoute, usePath } from '@/shared/lib/router'
+import { EmptyState, PageHeader, PencilIcon, Sheet, ToastHost } from '@/shared/ui'
+import { ErrorBoundary } from './ErrorBoundary'
+import { MODULES } from './modules'
+import { Navigation } from './Navigation'
+import { ProgressScreen } from './ProgressScreen'
+import { Rewards } from './Rewards'
+import { SettingsScreen } from './SettingsScreen'
+import { TodayScreen } from './TodayScreen'
+
+const Capture = MODULES.find((m) => m.QuickCapture)?.QuickCapture
+
+function resolve(path: string) {
+  if (path === '/') return { title: 'Hoje', screen: <TodayScreen /> }
+  if (path === '/progresso') return { title: 'Progresso', screen: <ProgressScreen /> }
+  if (path === '/ajustes') return { title: 'Ajustes', screen: <SettingsScreen /> }
+  for (const m of MODULES) {
+    const rest = matchRoute(path, m.route)
+    if (rest) return { title: m.name, screen: <m.Screen path={rest} /> }
+  }
+  return {
+    title: 'Página não encontrada',
+    screen: (
+      <>
+        <PageHeader title="Página não encontrada" />
+        <EmptyState title="Este endereço não existe no app">
+          <Link to="/" className="inline-flex min-h-11 items-center font-bold underline">
+            Ir para Hoje
+          </Link>
+        </EmptyState>
+      </>
+    ),
+  }
+}
+
+export function App() {
+  const path = usePath()
+  const main = useRef<HTMLElement>(null)
+  const lastPath = useRef(path)
+  const [capturing, setCapturing] = useState(false)
+  const { title, screen } = resolve(path)
+
+  useEffect(() => {
+    document.title = title === 'Hoje' ? 'Meu dia' : `${title} | Meu dia`
+  }, [title])
+
+  useEffect(() => {
+    if (lastPath.current === path) return
+    lastPath.current = path
+    window.scrollTo(0, 0)
+    // Keep focus where the new screen put it (e.g. an autofocused field).
+    if (!main.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true })
+  }, [path])
+
+  return (
+    <>
+      <Navigation modules={MODULES} />
+      <main
+        ref={main}
+        tabIndex={-1}
+        className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-28 md:pl-32"
+      >
+        <div className="mx-auto max-w-5xl">
+          <ErrorBoundary key={title} resetKey={path}>
+            {screen}
+          </ErrorBoundary>
+        </div>
+      </main>
+      {Capture && (
+        <button
+          type="button"
+          aria-label="Anotar uma ideia"
+          aria-haspopup="dialog"
+          onClick={() => setCapturing(true)}
+          className="bg-ink text-canvas fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-2xl shadow-lg transition-transform active:scale-95 md:right-8 md:bottom-8"
+        >
+          <PencilIcon size={26} />
+        </button>
+      )}
+      {Capture && capturing && (
+        <Sheet title="Anotar uma ideia" onClose={() => setCapturing(false)}>
+          <Capture onDone={() => setCapturing(false)} />
+        </Sheet>
+      )}
+      <ToastHost />
+      <Rewards />
+    </>
+  )
+}

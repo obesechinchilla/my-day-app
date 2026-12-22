@@ -1,0 +1,92 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { createBackup, db } from '@/shared/db'
+import { recordAction } from '@/shared/gamification'
+import { nowIso } from '@/shared/lib/dates'
+import { App } from './App'
+import { ErrorBoundary } from './ErrorBoundary'
+import { MODULES } from './modules'
+
+const action = { id: 'planner.complete', moduleId: 'planner', label: '', xp: 10, dailyLimit: 6 }
+const note = (id: string) => ({ id, body: 'Guardada', title: '', tags: [], createdAt: nowIso(), updatedAt: nowIso() })
+
+describe('navigation', () => {
+  it('opens every module and marks it as current', async () => {
+    render(<App />)
+    const nav = screen.getByRole('navigation', { name: 'Principal' })
+    for (const m of MODULES) {
+      await userEvent.click(within(nav).getByRole('link', { name: m.shortName }))
+      expect(await screen.findByRole('heading', { level: 1, name: m.name })).toBeVisible()
+      expect(within(nav).getByRole('link', { name: m.shortName })).toHaveAttribute('aria-current', 'page')
+    }
+  })
+  it('shows a way back from an unknown address', async () => {
+    window.location.hash = '/nada'
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Ir para Hoje' })).toBeVisible()
+  })
+  it('opens quick capture with one tap from any screen, focused on the text', async () => {
+    window.location.hash = '/ajustes'
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Anotar uma ideia' }))
+    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveFocus()
+  })
+})
+
+describe('rewards', () => {
+  it('announces new XP and achievements, but not history already there', async () => {
+    await recordAction(action, 'old')
+    render(<App />)
+    await screen.findByText('10 de 100 XP')
+    expect(screen.queryByText(/^\+\d+ XP$/)).toBeNull()
+    await act(() => recordAction({ ...action, xp: 90 }, 'new'))
+    expect(await screen.findByText('+90 XP')).toBeInTheDocument()
+    expect(screen.getByText('Você chegou ao nível 2')).toBeInTheDocument()
+  })
+})
+
+describe('settings', () => {
+  const upload = async (text: string) => {
+    window.location.hash = '/ajustes'
+    render(<App />)
+    await userEvent.upload(await screen.findByLabelText('Arquivo de cópia'), new File([text], 'b.json', { type: 'application/json' }))
+  }
+  it('imports a backup after confirmation and can undo it', async () => {
+    await db.notes.add(note('from-backup'))
+    const text = JSON.stringify(await createBackup())
+    await db.notes.clear()
+    await db.notes.add(note('current'))
+    await upload(text)
+    await userEvent.click(await screen.findByRole('button', { name: 'Trocar pelos dados da cópia' }))
+    await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['from-backup']))
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+    await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['current']))
+  })
+  it('explains a bad file and changes nothing', async () => {
+    await db.notes.add(note('current'))
+    await upload('oops')
+    expect(await screen.findByRole('alert')).toHaveTextContent('não é um JSON válido')
+    expect(await db.notes.count()).toBe(1)
+  })
+  it('remembers the theme', async () => {
+    window.location.hash = '/ajustes'
+    render(<App />)
+    await userEvent.click(screen.getByRole('radio', { name: 'Escuro' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('theme')).toBe('dark')
+    await userEvent.click(screen.getByRole('radio', { name: 'Automático' }))
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+  })
+})
+
+it('contains a failing screen and recovers on navigation', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const Broken = () => {
+    throw new Error('boom')
+  }
+  const { rerender } = render(<ErrorBoundary resetKey="a"><Broken /></ErrorBoundary>)
+  expect(screen.getByText('Esta parte não abriu')).toBeVisible()
+  rerender(<ErrorBoundary resetKey="b"><p>Tudo certo</p></ErrorBoundary>)
+  expect(screen.getByText('Tudo certo')).toBeVisible()
+})

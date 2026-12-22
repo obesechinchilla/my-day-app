@@ -1,0 +1,124 @@
+import { useState, type ReactNode } from 'react'
+import type { Task } from '@/shared/db'
+import { addDays, formatDay, isDay, type Day } from '@/shared/lib/dates'
+import { navigate } from '@/shared/lib/router'
+import { plural } from '@/shared/lib/text'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { useToday } from '@/shared/lib/useToday'
+import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, showToast } from '@/shared/ui'
+import { AddTask } from './AddTask'
+import { listOverdue, listTasks, moveTasks } from './data'
+import { EditTask } from './EditTask'
+import { TaskCheck } from './TaskCheck'
+
+/** Where the quick move of an open task goes, depending on the day on screen. */
+function quickMove(day: Day, today: Day) {
+  if (day < today) return { to: today, label: 'Trazer para hoje', short: 'Hoje' }
+  const to = addDays(day, 1)
+  return day === today
+    ? { to, label: 'Passar para amanhã', short: 'Amanhã' }
+    : { to, label: 'Passar para o dia seguinte', short: 'Seguinte' }
+}
+
+async function move(tasks: Task[], to: Day, today: Day) {
+  const undo = await moveTasks(tasks.map((t) => t.id), to)
+  const what = tasks.length === 1 ? 'Tarefa movida' : `${tasks.length} tarefas movidas`
+  showToast(`${what} para ${formatDay(to, today).toLowerCase()}`, { undo })
+}
+
+function OverdueBlock({ today }: { today: Day }) {
+  const overdue = useLiveQuery(() => listOverdue(today), today)
+  if (!overdue?.length) return null
+  return (
+    <section aria-label="De dias anteriores" className="bg-planner rounded-card mb-4 flex items-center justify-between gap-3 py-3 pr-3 pl-4">
+      <div className="min-w-0">
+        <h2 className="text-planner-ink font-bold">De dias anteriores</h2>
+        <p className="text-sm">{plural(overdue.length, 'tarefa', 'tarefas')}</p>
+      </div>
+      <Button variant="secondary" onClick={() => move(overdue, today, today)} className="shrink-0 px-4">
+        Trazer para hoje
+      </Button>
+    </section>
+  )
+}
+
+function TaskRow({ task, onEdit, children }: { task: Task; onEdit: () => void; children?: ReactNode }) {
+  return (
+    <li className="flex items-center px-1">
+      <TaskCheck task={task} />
+      <button
+        type="button"
+        aria-label={`Editar ${task.title}${task.time ? `, ${task.time}` : ''}`}
+        aria-haspopup="dialog"
+        onClick={onEdit}
+        className="min-h-14 min-w-0 flex-1 px-1 py-2 text-left"
+      >
+        <span className={`block break-words ${task.completedAt ? 'text-muted line-through' : 'font-medium'}`}>{task.title}</span>
+        {task.time && <span className="text-planner-ink block text-sm font-semibold tabular-nums">{task.time}</span>}
+      </button>
+      {children}
+    </li>
+  )
+}
+
+const LIST = 'bg-surface rounded-card divide-line divide-y'
+
+export function Screen({ path }: { path: string[] }) {
+  const today = useToday()
+  const day = isDay(path[0]) ? path[0] : today
+  const tasks = useLiveQuery(() => listTasks(day), day)
+  const [editing, setEditing] = useState<Task | null>(null)
+
+  const quick = quickMove(day, today)
+  const open = tasks?.filter((t) => !t.completedAt) ?? []
+  const done = tasks?.filter((t) => t.completedAt) ?? []
+
+  // Today has no day in the address, so the screen follows midnight.
+  const goTo = (next: Day) => navigate(next === today ? '/planejamento' : `/planejamento/${next}`, { replace: true })
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Planejamento">
+        <BackToToday day={day} today={today} onChange={goTo} />
+      </PageHeader>
+      <DaySwitcher day={day} today={today} onChange={goTo} />
+      <AddTask day={day} />
+      {day === today && <OverdueBlock today={today} />}
+
+      {tasks?.length === 0 && (
+        <EmptyState title={day === today ? 'Nada planejado para hoje' : 'Nada planejado para este dia'}>
+          Escreva a primeira tarefa no campo acima.
+        </EmptyState>
+      )}
+      {open.length > 0 && (
+        <ul aria-label="Tarefas em aberto" className={LIST}>
+          {open.map((task) => (
+            <TaskRow key={task.id} task={task} onEdit={() => setEditing(task)}>
+              <button
+                type="button"
+                aria-label={`${quick.label}: ${task.title}`}
+                onClick={() => move([task], quick.to, today)}
+                className="text-planner-ink grid min-h-12 min-w-16 shrink-0 place-items-center content-center rounded-xl px-1 text-xs font-semibold"
+              >
+                <ArrowRightIcon size={20} />
+                {quick.short}
+              </button>
+            </TaskRow>
+          ))}
+        </ul>
+      )}
+      {done.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-muted mb-2 px-1 text-sm font-bold">Concluídas ({done.length})</h2>
+          <ul aria-label="Tarefas concluídas" className={LIST}>
+            {done.map((task) => (
+              <TaskRow key={task.id} task={task} onEdit={() => setEditing(task)} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {editing && <EditTask task={editing} today={today} onClose={() => setEditing(null)} />}
+    </div>
+  )
+}

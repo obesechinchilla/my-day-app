@@ -1,0 +1,147 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+import { listEvents } from '@/shared/gamification'
+import { ToastHost } from '@/shared/ui'
+import { createNote, getNote, listNotes, updateNote } from './data'
+import { QuickCapture } from './QuickCapture'
+import { Screen } from './Screen'
+import { TodaySummary } from './TodaySummary'
+
+const captureField = () => screen.getByRole('textbox', { name: 'Nota' })
+
+it('captures a note, and undo gives the text back', async () => {
+  const user = userEvent.setup()
+  const onDone = vi.fn()
+  render(<ToastHost />)
+  const first = render(<QuickCapture onDone={onDone} />)
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await user.type(captureField(), 'comprar pilhas')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+  first.unmount()
+  expect(await listNotes()).toMatchObject([{ body: 'comprar pilhas' }])
+
+  // Something newer was typed before undoing: both texts are kept.
+  const second = render(<QuickCapture onDone={onDone} />)
+  expect(captureField()).toHaveValue('')
+  await user.type(captureField(), 'outra')
+  second.unmount()
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await waitFor(async () => expect(await listNotes()).toEqual([]))
+  expect(await listEvents()).toEqual([])
+  render(<QuickCapture onDone={onDone} />)
+  expect(captureField()).toHaveValue('comprar pilhas\n\noutra')
+})
+
+it('keeps the capture draft after closing and saves once with Ctrl+Enter', async () => {
+  const user = userEvent.setup()
+  const onDone = vi.fn()
+  const { unmount } = render(<QuickCapture onDone={onDone} />)
+  await user.type(captureField(), 'meia ideia')
+  unmount()
+  render(<QuickCapture onDone={onDone} />)
+  expect(captureField()).toHaveValue('meia ideia')
+  fireEvent.keyDown(captureField(), { key: 'Enter', ctrlKey: true })
+  fireEvent.keyDown(captureField(), { key: 'Enter', ctrlKey: true })
+  await waitFor(() => expect(onDone).toHaveBeenCalled())
+  expect(await listNotes()).toHaveLength(1)
+})
+
+it('saves edits even when closed right after typing', async () => {
+  const note = await createNote('antes')
+  const { unmount } = render(<Screen path={[note.id]} />)
+  const body = await screen.findByLabelText('Texto')
+  fireEvent.change(body, { target: { value: 'depois' } })
+  fireEvent.change(body, { target: { value: 'depois de tudo' } })
+  unmount()
+  await waitFor(async () => expect(await getNote(note.id)).toMatchObject({ body: 'depois de tudo' }))
+})
+
+it('does not touch a note that was only opened', async () => {
+  const user = userEvent.setup()
+  const note = await createNote('igual')
+  const { unmount } = render(<Screen path={[note.id]} />)
+  await user.click(await screen.findByLabelText('Texto'))
+  await user.click(screen.getByLabelText('Tags (opcional)'))
+  await user.tab()
+  unmount()
+  expect(await getNote(note.id)).toEqual(note)
+})
+
+it('adds, suggests and removes tags', async () => {
+  const user = userEvent.setup()
+  const other = await createNote('outra')
+  await updateNote(other.id, { tags: ['Trabalho'] })
+  const note = await createNote('texto')
+  render(<Screen path={[note.id]} />)
+  const field = await screen.findByLabelText('Tags (opcional)')
+  await user.type(field, '#casa{Enter}')
+  await user.type(field, 'rua,')
+  await user.type(field, 'tra')
+  await user.click(await screen.findByRole('button', { name: 'Adicionar tag Trabalho' }))
+  await user.click(screen.getByRole('button', { name: 'Remover tag rua' }))
+  expect(field).toHaveValue('')
+  expect(await screen.findByText('Salvo')).toBeInTheDocument()
+  await waitFor(async () => expect((await getNote(note.id))!.tags).toEqual(['casa', 'Trabalho']))
+  await user.type(field, 'solta')
+  await user.click(screen.getByLabelText('Texto'))
+  await waitFor(async () => expect((await getNote(note.id))!.tags).toEqual(['casa', 'Trabalho', 'solta']))
+})
+
+it('deletes from the editor, returns to the list and offers undo', async () => {
+  const user = userEvent.setup()
+  const note = await createNote('texto')
+  window.location.hash = `/notas/${note.id}`
+  render(
+    <>
+      <Screen path={[note.id]} />
+      <ToastHost />
+    </>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Excluir nota' }))
+  expect(await screen.findByText('Nota excluída')).toBeInTheDocument()
+  expect(window.location.hash).toBe('#/notas')
+  expect(await getNote(note.id)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await waitFor(async () => expect(await getNote(note.id)).toEqual(note))
+})
+
+it('shows a way back for an unknown note', async () => {
+  render(<Screen path={['nada']} />)
+  expect(await screen.findByRole('link', { name: 'Ver todas as notas' })).toHaveAttribute('href', '#/notas')
+})
+
+it('lists, searches and filters notes, keeping the search when coming back', async () => {
+  const user = userEvent.setup()
+  const { unmount } = render(<Screen path={[]} />)
+  expect(await screen.findByText('Nenhuma nota ainda')).toBeInTheDocument()
+  const bread = await createNote('Pão\ncom manteiga')
+  await updateNote(bread.id, { tags: ['cozinha'] })
+  await createNote('Ligar para o banco')
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2))
+
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar notas' }), 'pao')
+  const card = within(screen.getByRole('listitem'))
+  expect(card.getByRole('heading', { name: 'Pão' })).toBeInTheDocument()
+  expect(card.getByRole('link')).toHaveAttribute('href', `#/notas/${bread.id}`)
+  unmount()
+  render(<Screen path={[]} />)
+  expect(await screen.findByRole('searchbox')).toHaveValue('pao')
+
+  await user.type(screen.getByRole('searchbox'), ' xyz')
+  await user.click(screen.getByRole('button', { name: 'Limpar busca' }))
+  await user.click(screen.getByRole('button', { name: 'cozinha' }))
+  expect(screen.getByRole('button', { name: 'cozinha' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'cozinha' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})
+
+it('summarizes the two latest notes', async () => {
+  render(<TodaySummary />)
+  expect(await screen.findByText(/Nenhuma nota ainda/)).toBeInTheDocument()
+  for (const text of ['um', 'dois', 'três']) await createNote(text)
+  expect(await screen.findByText('3 notas')).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})

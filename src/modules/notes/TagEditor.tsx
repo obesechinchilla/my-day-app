@@ -1,0 +1,83 @@
+import { useState, type FocusEvent, type FormEvent } from 'react'
+import { normalize } from '@/shared/lib/text'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { CloseIcon, PlusIcon, TextField } from '@/shared/ui'
+import { addTag, collectTags, listNotes } from './data'
+
+const MAX_SUGGESTIONS = 6
+const CHIP = 'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-4 text-sm font-semibold'
+
+export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
+  const [text, setText] = useState('')
+  const notes = useLiveQuery(listNotes)
+
+  const used = new Set(tags.map(normalize))
+  const typed = normalize(text.replace(/^[#\s]+/, ''))
+  const suggestions = collectTags(notes ?? [])
+    .filter((tag) => !used.has(normalize(tag)) && normalize(tag).includes(typed))
+    .slice(0, MAX_SUGGESTIONS)
+
+  function add(value: string) {
+    setText('')
+    const next = addTag(tags, value)
+    if (next.length > tags.length) onChange(next)
+  }
+
+  return (
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault()
+        add(text)
+      }}
+      // Leaving the field keeps what was typed, except when going to a suggestion.
+      onBlur={(e: FocusEvent<HTMLFormElement>) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) add(text)
+      }}
+    >
+      <TextField
+        label="Tags (opcional)"
+        hint="Enter ou vírgula para adicionar"
+        value={text}
+        enterKeyHint="done"
+        autoCapitalize="none"
+        // Phone keyboards don't report the comma key, so look at the text.
+        onChange={(e) => (e.target.value.includes(',') ? add(e.target.value) : setText(e.target.value))}
+      />
+      {tags.length > 0 && (
+        <ul aria-label="Tags da nota" className="mt-3 flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <li key={tag} className="max-w-full">
+              <button
+                type="button"
+                aria-label={`Remover tag ${tag}`}
+                onClick={() => onChange(tags.filter((t) => t !== tag))}
+                className={`${CHIP} bg-notes text-notes-ink`}
+              >
+                <span className="truncate">{tag}</span>
+                <CloseIcon size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {suggestions.length > 0 && (
+        <div role="group" aria-label="Tags que você já usa" className="mt-3 flex flex-wrap gap-2">
+          {suggestions.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              aria-label={`Adicionar tag ${tag}`}
+              // Keeps focus in the field; otherwise leaving it would add the half-typed tag.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => add(tag)}
+              className={`${CHIP} border-control text-ink border`}
+            >
+              <PlusIcon size={16} />
+              <span className="truncate">{tag}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </form>
+  )
+}

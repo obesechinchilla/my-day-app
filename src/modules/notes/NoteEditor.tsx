@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import type { Note } from '@/shared/db'
+import { Link, navigate } from '@/shared/lib/router'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { useToday } from '@/shared/lib/useToday'
+import { EmptyState, IconButton, PageHeader, showToast, TextArea, TextField, TrashIcon } from '@/shared/ui'
+import { deleteNote, getNote, updateNote, type NoteChanges } from './data'
+import { formatInstant } from './formatInstant'
+import { TagEditor } from './TagEditor'
+
+export function NoteEditor({ id }: { id: string }) {
+  const note = useLiveQuery(() => getNote(id), id)
+  if (note) return <Editor note={note} />
+  return (
+    <>
+      <PageHeader title="Nota" back="/notas" />
+      {note === null && (
+        <EmptyState title="Esta nota não está mais aqui">
+          <Link to="/notas" className="text-ink inline-flex min-h-11 items-center font-bold underline">
+            Ver todas as notas
+          </Link>
+        </EmptyState>
+      )}
+    </>
+  )
+}
+
+/**
+ * Writes to the database on every change: nothing waits in a timer, so closing the app loses nothing
+ * and there is no second copy that could overwrite newer data.
+ */
+function Editor({ note }: { note: Note }) {
+  const today = useToday()
+  // What is on screen comes from here, not from `note`, so saving never moves the cursor.
+  const [fields, setFields] = useState({ title: note.title, body: note.body, tags: note.tags })
+  const [status, setStatus] = useState<'untouched' | 'saved' | 'failed'>('untouched')
+
+  function change(changes: NoteChanges) {
+    const next = { ...fields, ...changes }
+    setFields(next)
+    // Sends every field, so a save that failed is recovered by the next one.
+    updateNote(note.id, next).then(
+      () => setStatus('saved'),
+      () => setStatus('failed'),
+    )
+  }
+
+  async function remove() {
+    navigate('/notas', { replace: true })
+    const undo = await deleteNote(note.id)
+    showToast('Nota excluída', { undo })
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Nota" back="/notas">
+        <IconButton label="Excluir nota" icon={TrashIcon} onClick={remove} className="-mr-2" />
+      </PageHeader>
+      <div className="grid gap-4">
+        <TextField
+          label="Título (opcional)"
+          value={fields.title}
+          enterKeyHint="done"
+          onChange={(e) => change({ title: e.target.value })}
+        />
+        <div>
+          <TextArea
+            label="Texto"
+            value={fields.body}
+            onChange={(e) => change({ body: e.target.value })}
+            className="[&_textarea]:field-sizing-content [&_textarea]:min-h-[40dvh]"
+          />
+          <p role="status" className={`mt-1.5 text-sm ${status === 'failed' ? 'text-danger' : 'text-muted'}`}>
+            {status === 'untouched' && `Editada: ${formatInstant(note.updatedAt, today)}`}
+            {status === 'saved' && 'Salvo'}
+            {status === 'failed' && 'Não foi possível salvar. Copie o texto antes de sair.'}
+          </p>
+        </div>
+        <TagEditor tags={fields.tags} onChange={(tags) => change({ tags })} />
+      </div>
+    </div>
+  )
+}

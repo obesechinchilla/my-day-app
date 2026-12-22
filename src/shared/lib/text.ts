@@ -1,0 +1,19 @@
+/** Lower case without accents, for search and comparison. */
+export function normalize(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+}
+
+export function plural(count: number, one: string, many: string): string {
+  return `${formatNumber(count)} ${count === 1 ? one : many}`
+}
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+}
+
+/** Accepts "62,5" and "62.5". Returns null for empty, negative or invalid input. */
+export function parseDecimal(text: string): number | null {
+  const clean = text.trim().replace(',', '.')
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(clean)) return null
+  return Number(clean)
+}
