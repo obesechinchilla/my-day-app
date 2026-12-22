@@ -44,3 +44,22 @@ it('opens the screen above when it was not the previous one, also after a replac
   window.history.back()
   await at('/hoje')
 })
+
+it('does not leave the app from the first screen, nor the same screen twice after saving', async () => {
+  render(<Page />)
+  navigate('/hoje')
+  await at('/hoje')
+  navigate('/lista')
+  await at('/lista')
+  navigate('/lista/1')
+  await at('/lista/1')
+  navigate('/lista/1/editar')
+  await at('/lista/1/editar')
+  // Saved: back to the item, then to the list, then out of it.
+  navigate('/lista/1', { replace: true })
+  await at('/lista/1')
+  await back()
+  await at('/lista')
+  window.history.back()
+  await at('/hoje')
+})

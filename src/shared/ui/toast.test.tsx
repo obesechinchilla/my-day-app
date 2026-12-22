@@ -64,3 +64,15 @@ it('does not lose the undo when a plain message comes before the change of scree
   act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
   expect(screen.getByText('Item excluído')).toBeInTheDocument()
 })
+
+it('keeps an important message until the open panel closes', () => {
+  render(<ToastHost />)
+  const dialog = document.body.appendChild(document.createElement('dialog'))
+  dialog.open = true
+  act(() => showToast('Descanso concluído', { waits: true }))
+  wait(10_000)
+  expect(screen.getByText('Descanso concluído')).toBeInTheDocument()
+  dialog.remove()
+  wait(3000)
+  expect(screen.queryByText('Descanso concluído')).not.toBeInTheDocument()
+})

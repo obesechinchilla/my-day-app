@@ -5,6 +5,7 @@ import { createBackup, db } from '@/shared/db'
 import { recordAction } from '@/shared/gamification'
 import { nowIso } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
+import { showToast, ToastHost } from '@/shared/ui'
 import { App } from './App'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
@@ -78,6 +79,29 @@ describe('settings', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
     await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['current']))
+  })
+  it('goes back to the own data after a wrong file and then another, dropping undos made in between', async () => {
+    const undo = vi.fn()
+    const file = async (id: string) => {
+      await db.notes.clear()
+      await db.notes.add(note(id))
+      return new File([JSON.stringify(await createBackup())], 'b.json', { type: 'application/json' })
+    }
+    const [wrong, right] = [await file('wrong'), await file('right')]
+    await file('own')
+    window.location.hash = '/ajustes'
+    render(<><App /><ToastHost /></>)
+    for (const [f, id] of [[wrong, 'wrong'], [right, 'right']] as const) {
+      await userEvent.upload(await screen.findByLabelText('Arquivo de cópia'), f)
+      await userEvent.click(await screen.findByRole('button', { name: 'Trocar pelos dados da cópia' }))
+      await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual([id]))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    act(() => showToast('Nota excluída', { undo }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
+    await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['own']))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Desfazer/ })).toBeNull())
   })
   it('explains a bad file and changes nothing', async () => {
     await db.notes.add(note('current'))

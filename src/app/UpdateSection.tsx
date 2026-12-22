@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, showToast } from '@/shared/ui'
+import { replacedData } from './replacedData'
 import { findUpdate } from './updates'
 
 declare const __BUILT_AT__: string
@@ -12,8 +13,9 @@ export function UpdateSection() {
   async function look() {
     setLooking(true)
     try {
-      if (await findUpdate()) return window.location.reload()
-      showToast('Você já tem a versão mais recente')
+      if (!(await findUpdate())) showToast('Você já tem a versão mais recente')
+      else if (replacedData.get() === null) return window.location.reload()
+      else showToast('Há uma versão nova. Ela entra quando você fechar e abrir o app, e aí não dá mais para voltar aos dados de antes da importação.')
     } catch {
       showToast('Não foi possível procurar agora. Veja se há internet.')
     }

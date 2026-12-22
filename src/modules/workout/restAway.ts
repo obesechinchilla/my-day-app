@@ -16,6 +16,6 @@ export function watchRestAway(endsAt: number, sound: boolean): void {
   timer = setTimeout(() => {
     if (Date.now() - endsAt > CHIME_LATE_MS) return
     if (sound) playChime()
-    showToast('Descanso concluído')
+    showToast('Descanso concluído', { waits: true })
   }, endsAt - Date.now())
 }

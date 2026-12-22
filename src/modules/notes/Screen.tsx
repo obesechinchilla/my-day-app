@@ -113,7 +113,7 @@ function NoteCard({ note, query }: { note: Note; query: string }) {
           preview && <p className="text-muted mt-1 line-clamp-3 break-words">{preview}</p>
         )}
         <p className="text-muted mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-sm">
-          <time dateTime={note.updatedAt}>{formatInstant(note.updatedAt, today)}</time>
+          <time className="inline-block first-letter:uppercase" dateTime={note.updatedAt}>{formatInstant(note.updatedAt, today)}</time>
           {note.tags.map((tag) => (
             <span key={tag} className="bg-notes text-notes-ink max-w-full truncate rounded-full px-2.5 py-0.5 font-medium">
               {tag}

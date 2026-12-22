@@ -288,12 +288,16 @@ function NumberField({ label, inputMode, value, parse, onChange, onLeave }: Numb
       inputMode={inputMode}
       enterKeyHint="done"
       value={text}
-      error={parse(text) === undefined ? 'Número inválido' : null}
+      aria-invalid={parse(text) === undefined || undefined}
       onFocus={() => setIsFocused(true)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       onBlur={() => {
         setIsFocused(false)
-        if (parse(text) === undefined) setTyped(null)
+        if (parse(text) === undefined) {
+          setTyped(null)
+          // Not below the field: the row would grow and move the button about to be tapped.
+          showToast(value === null ? 'Número inválido' : `Número inválido. Ficou ${toInput(value)}.`)
+        }
         onLeave?.()
       }}
       onChange={(e) => {

@@ -53,8 +53,8 @@ export function AddTask({ day }: { day: Day }) {
     const start = day < now ? now : day
     await addRepeat({ title, time, day: start }, weekdays)
     const first = firstDay(weekdays, start)
-    // The new task is not on this screen: say when it comes.
-    if (first !== day) showToast(startText(weekdays, first, now))
+    // When the new task is not on this screen, say when it comes.
+    showToast(first === day ? 'Tarefa adicionada' : startText(weekdays, first, now))
   }
 
   function toggleRepeat() {

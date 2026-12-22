@@ -36,6 +36,8 @@ export function SettingsScreen() {
 
   async function putBack(before: Backup) {
     await restoreBackup(before)
+    // An undo of something done after the import would write into the data from before.
+    clearToasts()
     replacedData.set(null)
     setGoingBack(false)
     showToast('Dados de antes de volta')
@@ -50,7 +52,8 @@ export function SettingsScreen() {
       await restoreBackup(backup, { fromFile: true })
       // An undo from before would write into the imported data.
       clearToasts()
-      replacedData.set(before)
+      // After a wrong file and then the right one, it is the first "before" that has the person's own data.
+      replacedData.set(replacedData.get() ?? before)
       showToast('Dados importados')
     } catch {
       setError('Não foi possível importar. Seus dados atuais não mudaram.')
@@ -136,7 +139,7 @@ export function SettingsScreen() {
 
       {replaced && goingBack && (
         <Sheet title="Voltar aos dados de antes?" onClose={() => setGoingBack(false)}>
-          <p>Volta tudo como estava antes de importar. O que você registrou depois da importação sai.</p>
+          <p>Volta tudo como estava antes da primeira importação. O que você registrou depois dela sai.</p>
           <div className="mt-5 grid gap-2">
             <Button onClick={() => void putBack(replaced)}>Voltar aos dados de antes</Button>
             <Button variant="ghost" onClick={() => setGoingBack(false)}>
@@ -151,6 +154,7 @@ export function SettingsScreen() {
             A cópia{pending.exportedAt && !Number.isNaN(Date.parse(pending.exportedAt)) ? ` de ${new Date(pending.exportedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''} tem{' '}
             {plural(Object.values(pending.tables).reduce((n, rows) => n + rows.length, 0), 'registro', 'registros')}. Ela substitui tudo o que está aqui agora.
           </p>
+          {replaced && <p className="mt-2">Os dados de antes da primeira importação continuam guardados até você fechar o app.</p>}
           <div className="mt-5 grid gap-2">
             <Button disabled={importing} onClick={() => void confirmImport(pending)}>Trocar pelos dados da cópia</Button>
             <Button variant="ghost" onClick={() => setPending(null)}>

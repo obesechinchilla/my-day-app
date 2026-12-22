@@ -5,17 +5,18 @@ interface Toast {
   id: number
   message: string
   undo?: () => unknown
+  waits?: boolean
   at: number
 }
 
 const store = createStore<Toast[]>([])
 let nextId = 1
 
-/** Short message near the bottom. With `undo`, shows "Desfazer" for longer. */
-export function showToast(message: string, options: { undo?: () => unknown } = {}) {
+/** Short message near the bottom. With `undo`, shows "Desfazer" for longer. With `waits`, also stays until an open panel closes. */
+export function showToast(message: string, options: { undo?: () => unknown; waits?: boolean } = {}) {
   // One earlier message stays while it still offers an undo, so a new action never takes it away.
   const kept = store.get().filter((t) => t.undo).slice(-1)
-  store.set([...kept, { id: nextId++, message, undo: options.undo, at: Date.now() }])
+  store.set([...kept, { id: nextId++, message, undo: options.undo, waits: options.waits, at: Date.now() }])
 }
 
 /** For when an earlier undo no longer makes sense, e.g. after saving or replacing everything. */
@@ -23,16 +24,16 @@ export const clearToasts = () => store.set([])
 
 const remove = (id: number) => store.set(store.get().filter((t) => t.id !== id))
 
-function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; latest: boolean }) {
+function ToastItem({ toast: { id, message, undo, waits }, latest }: { toast: Toast; latest: boolean }) {
   useEffect(() => {
     const close = () => {
-      // An open panel blocks what is behind it: the undo waits until it can be reached.
-      if (undo && document.querySelector('dialog[open]')) timer = setTimeout(close, 3000)
+      // An open panel covers what is behind it: the message waits until it can be reached.
+      if ((undo || waits) && document.querySelector('dialog[open]')) timer = setTimeout(close, 3000)
       else remove(id)
     }
     let timer = setTimeout(close, undo ? 8000 : 3500)
     return () => clearTimeout(timer)
-  }, [id, undo])
+  }, [id, undo, waits])
 
   return (
     <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md items-center gap-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">

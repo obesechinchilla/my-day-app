@@ -12,6 +12,8 @@ const currentPath = () => window.location.hash.replace(/^#/, '') || '/'
 const previousPath = (): unknown => (window.history.state as { from?: unknown } | null)?.from
 
 let shown = currentPath()
+// Nothing before the first screen. Marked, so coming back to it is not taken for a new entry.
+if (!window.history.state) window.history.replaceState({ from: null }, '')
 let isReplacing = false
 let replacedFrom: unknown
 
@@ -27,6 +29,8 @@ export const usePath = () => useSyncExternalStore(subscribe, currentPath)
 export function navigate(path: string, options: { replace?: boolean } = {}) {
   if (options.replace) {
     if (path === currentPath()) return
+    // Replacing would leave the same screen twice in a row, and the phone's "back" would seem to do nothing.
+    if (path === previousPath()) return window.history.back()
     isReplacing = true
     replacedFrom = previousPath()
     window.location.replace(`#${path}`)
