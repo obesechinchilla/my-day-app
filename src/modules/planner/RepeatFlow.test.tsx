@@ -51,10 +51,14 @@ it('says when the first one comes if it is not on this day', async () => {
   expect(await listTasks(TODAY)).toEqual([])
 })
 
-it('keeps old drafts and adds a single task when no weekday is chosen', async () => {
+it('keeps old drafts, and asks for a weekday instead of quietly not repeating', async () => {
   localStorage.setItem('draft:planner.new', JSON.stringify({ title: 'Antigo', time: '' }))
   const user = userEvent.setup()
   render(<Planner />)
+  await user.click(screen.getByRole('button', { name: 'Repetir' }))
+  await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Escolha pelo menos um dia')
+  expect(await db.tasks.count()).toBe(0)
   await user.click(screen.getByRole('button', { name: 'Repetir' }))
   await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
   expect(await screen.findByRole('button', { name: 'Editar Antigo' })).toBeVisible()

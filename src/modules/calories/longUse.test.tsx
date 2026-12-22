@@ -5,6 +5,7 @@ import { db } from '@/shared/db'
 import { ToastHost } from '@/shared/ui'
 import { MealSheet } from './MealSheet'
 import { Screen } from './Screen'
+import { addShoppingItem, listShopping } from './shopping'
 import { listWater } from './water'
 
 beforeEach(() => {
@@ -47,4 +48,14 @@ it('gives back a shopping item that could not be saved', async () => {
   await userEvent.type(field, 'arroz{Enter}')
   expect(await screen.findByText(/Não foi possível adicionar/)).toBeInTheDocument()
   expect(field).toHaveValue('arroz')
+})
+
+it('checks one shopping item when the next one slides under a double tap', async () => {
+  await addShoppingItem('Leite')
+  await addShoppingItem('Pão')
+  render(<Screen path={['compras']} />)
+  const [first, second] = await screen.findAllByRole('checkbox')
+  fireEvent.click(first!)
+  fireEvent.click(second!)
+  await waitFor(async () => expect((await listShopping()).filter((i) => i.checkedAt)).toMatchObject([{ name: 'Leite' }]))
 })

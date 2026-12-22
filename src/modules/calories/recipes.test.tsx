@@ -294,7 +294,7 @@ it('points out unsaved ingredient edits and drops them when the recipe is saved'
   window.location.hash = `/calorias/receitas/${saved.id}/editar`
   render(<Page />)
   await user.click(await button(/^Arroz branco cru/))
-  await user.type(screen.getByLabelText('Peso (g)'), '0')
+  await user.type(screen.getByLabelText('Peso (g)'), '2000')
   await user.click(await button('Fechar'))
   await user.click(await button(/^Arroz branco cru/))
   expect(screen.getByText('Alterações não salvas')).toBeVisible()

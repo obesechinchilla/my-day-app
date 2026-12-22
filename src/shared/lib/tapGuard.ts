@@ -10,3 +10,17 @@ export function isRepeatTap(action: string, now = Date.now()): boolean {
   last.set(action, now)
   return false
 }
+
+const NEXT_ROW_MS = 400
+let lastRow: { id: string; list: Element | null; at: number } | null = null
+
+/**
+ * For lists where a checked row leaves its place and the next one takes it, under the same finger:
+ * true when a double tap would check that one too. The same row can be unchecked right away.
+ */
+export function isTapOnNextRow(id: string, list: Element | null, at: number): boolean {
+  const again = lastRow !== null && id !== lastRow.id && list === lastRow.list && at - lastRow.at < NEXT_ROW_MS
+  // A repeated tap, or a key held down, keeps the guard up.
+  lastRow = { id: again && lastRow ? lastRow.id : id, list, at }
+  return again
+}

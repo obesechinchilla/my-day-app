@@ -278,12 +278,16 @@ const isValidValue = (value: number | null | undefined) => value == null || (val
 const isLastDone = (session: WorkoutSession, set: SessionSet) =>
   session.finishedAt !== null && set.done && countDone(session) === 1
 
-/** False when refused: it would leave a finished workout with nothing done. */
+/**
+ * False when refused: it would leave a finished workout with nothing done.
+ * With `loadBefore`, the load of a set just done goes on to the next ones that still have the old load.
+ */
 export async function updateSet(
   sessionId: string,
   exerciseId: string,
   index: number,
   patch: Partial<SessionSet>,
+  loadBefore?: number | null,
 ): Promise<boolean> {
   if (!isValidValue(patch.reps) || !isValidValue(patch.load)) return true
   let refused = false
@@ -291,7 +295,10 @@ export async function updateSet(
     const set = sets[index]
     if (!set) return
     refused = patch.done === false && isLastDone(session, set)
-    if (!refused) Object.assign(set, patch)
+    if (refused) return
+    Object.assign(set, patch)
+    if (!patch.done || loadBefore === undefined) return
+    for (const next of sets.slice(index + 1)) if (!next.done && next.load === loadBefore) next.load = set.load
   })
   return !refused
 }

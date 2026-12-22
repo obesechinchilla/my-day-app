@@ -136,3 +136,12 @@ it('starts another exercise clean when it takes the place of a saved one, even w
   await waitFor(async () => expect((await listPlans())[0]!.exercises[0]!.name).toBe('Cadeira extensora'))
   expect((await listPlans())[0]!.exercises[0]!.id).not.toBe('a')
 })
+
+it('does not save a half written plan on the return key', async () => {
+  const user = userEvent.setup()
+  render(<PlanEditor />)
+  await user.type(screen.getByLabelText('Nome da ficha'), 'Treino A{Enter}')
+  await user.type(screen.getByLabelText('Exercício'), 'Supino{Enter}')
+  expect(document.body).toHaveFocus()
+  expect(await listPlans()).toEqual([])
+})

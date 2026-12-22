@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SessionExercise, SessionSet, WorkoutSession } from '@/shared/db'
 import { formatDay } from '@/shared/lib/dates'
+import { keepPlace } from '@/shared/lib/keepPlace'
 import { Link, navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -55,6 +56,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   )
   const rest = useRest(session.id)
   const inProgress = session.finishedAt === null
+  useEffect(() => keepPlace(`/academia/treino/${session.id}`, inProgress), [session.id, inProgress])
   const status = inProgress ? 'Em andamento' : formatDay(session.day, today)
 
   /** Runs inside the tap. After the last set of the workout there is nothing to rest for. */
@@ -130,6 +132,8 @@ const ROW = 'grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)_56px] items-center
 
 function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
+  /** Load of each set before it was changed here, until the set is done. */
+  const loadsBefore = useRef(new Map<number, number | null>())
 
   async function removeSet() {
     const undo = await removeLastSet(sessionId, exerciseId)
@@ -139,7 +143,11 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
 
   async function change(index: number, patch: Partial<SessionSet>) {
     if (patch.done !== undefined) onMarked(`${exerciseId}:${index}`, patch.done)
-    if (!(await updateSet(sessionId, exerciseId, index, patch))) showToast(KEEP_ONE_DONE)
+    const before = loadsBefore.current
+    if (patch.load !== undefined && !before.has(index)) before.set(index, sets[index]?.load ?? null)
+    const loadBefore = patch.done ? before.get(index) : undefined
+    if (patch.done) before.delete(index)
+    if (!(await updateSet(sessionId, exerciseId, index, patch, loadBefore))) showToast(KEEP_ONE_DONE)
   }
 
   return (
@@ -264,10 +272,7 @@ function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldPr
       enterKeyHint="done"
       value={text}
       aria-invalid={parse(text) === undefined || undefined}
-      onFocus={(e) => {
-        setIsFocused(true)
-        e.target.select()
-      }}
+      onFocus={() => setIsFocused(true)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       onBlur={() => {
         setIsFocused(false)

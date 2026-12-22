@@ -56,7 +56,7 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   function save(event: FormEvent) {
     event.preventDefault()
     if (!fields.title.trim()) return setError('Escreva um título para a tarefa.')
-    if (next && !weekdays.length) return setWeekdaysError(true)
+    if (showWeekdays && !weekdays.length) return setWeekdaysError(true)
     const starts = !repeat && weekdays.length > 0
     void once(async () => {
       if (next) await updateFromTask(task.id, fields, weekdays)
@@ -88,20 +88,14 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
     })
 
   const picker = showWeekdays && (
-    <div>
-      <WeekdayPicker
-        value={weekdays}
-        onChange={(days) => {
-          setDraft({ ...draft, weekdays: days })
-          setWeekdaysError(false)
-        }}
-      />
-      {weekdaysError && (
-        <p role="alert" className="text-danger mt-1.5 text-sm">
-          Escolha um dia ou toque em Parar de repetir.
-        </p>
-      )}
-    </div>
+    <WeekdayPicker
+      value={weekdays}
+      error={weekdaysError && (repeat ? 'Escolha um dia ou toque em Parar de repetir.' : 'Escolha pelo menos um dia.')}
+      onChange={(days) => {
+        setDraft({ ...draft, weekdays: days })
+        setWeekdaysError(false)
+      }}
+    />
   )
 
   return (

@@ -165,8 +165,9 @@ export async function addMeal(day: Day, input: MealInput): Promise<string> {
   return meal.id
 }
 
-export async function updateMeal(id: string, input: MealInput): Promise<void> {
-  await db.meals.update(id, clean(input))
+/** With `day`, moves it to that day. Its XP stays on the day it was registered. */
+export async function updateMeal(id: string, input: MealInput, day?: Day): Promise<void> {
+  await db.meals.update(id, { ...clean(input), ...(day && { day }) })
 }
 
 /** Returns the function that brings the meal and its XP back, or null when it was already deleted. */

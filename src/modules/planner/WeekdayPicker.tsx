@@ -6,10 +6,21 @@ const QUICK = [
 ]
 const color = (on: boolean) => (on ? 'bg-planner-strong text-on-strong border-transparent' : 'bg-surface border-control')
 
+interface WeekdayPickerProps {
+  value: number[]
+  error?: string | false
+  onChange: (weekdays: number[]) => void
+}
+
 /** Seven toggles in one row; below 360px they need two rows to keep 44px each. */
-export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (weekdays: number[]) => void }) {
+export function WeekdayPicker({ value, error, onChange }: WeekdayPickerProps) {
   return (
     <div role="group" aria-label="Repetir nos dias" className="grid gap-2">
+      {error && (
+        <p role="alert" className="text-danger text-sm">
+          {error}
+        </p>
+      )}
       <div className="grid grid-cols-4 gap-0.5 min-[360px]:grid-cols-7">
         {WEEKDAYS.map((d) => {
           const on = value.includes(d.value)

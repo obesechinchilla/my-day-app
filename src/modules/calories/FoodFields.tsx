@@ -81,20 +81,6 @@ export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: Wei
 
   return (
     <div>
-      {measures.length > 0 && (
-        <div role="group" aria-label="Somar ao peso" className="mb-3 flex flex-wrap gap-2">
-          {measures.map((measure) => (
-            <button
-              key={measure.label}
-              type="button"
-              className="bg-surface min-h-11 rounded-full px-4 text-sm font-semibold tabular-nums transition-transform active:scale-[0.98]"
-              onClick={() => add(measure)}
-            >
-              + {measure.label} <span className="text-muted font-normal">({formatNumber(measure.grams)} g)</span>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="grid grid-cols-2 items-start gap-3">
         <TextField
           ref={gramsRef}
@@ -117,6 +103,20 @@ export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: Wei
           onChange={(e) => onChange({ per100: e.target.value, macros: null })}
         />
       </div>
+      {measures.length > 0 && (
+        <div role="group" aria-label="Somar ao peso" className="mt-3 flex flex-wrap gap-2">
+          {measures.map((measure) => (
+            <button
+              key={measure.label}
+              type="button"
+              className="bg-surface min-h-11 rounded-full px-4 text-sm font-semibold tabular-nums transition-transform active:scale-[0.98]"
+              onClick={() => add(measure)}
+            >
+              + {measure.label} <span className="text-muted font-normal">({formatNumber(measure.grams)} g)</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -5,6 +5,7 @@ interface Toast {
   id: number
   message: string
   undo?: () => unknown
+  at: number
 }
 
 const store = createStore<Toast[]>([])
@@ -14,7 +15,7 @@ let nextId = 1
 export function showToast(message: string, options: { undo?: () => unknown } = {}) {
   // One earlier message stays while it still offers an undo, so a new action never takes it away.
   const kept = store.get().filter((t) => t.undo).slice(-1)
-  store.set([...kept, { id: nextId++, message, undo: options.undo }])
+  store.set([...kept, { id: nextId++, message, undo: options.undo, at: Date.now() }])
 }
 
 /** For when an earlier undo no longer makes sense, e.g. after saving or replacing everything. */
@@ -54,8 +55,19 @@ function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; lat
   )
 }
 
+/** On another screen, two messages would cover it: only the last one goes along, plus any shown with it. */
+function dropEarlier() {
+  const toasts = store.get()
+  const newest = toasts.at(-1)?.at ?? 0
+  if (toasts.some((t) => newest - t.at > 1000)) store.set(toasts.filter((t) => newest - t.at <= 1000))
+}
+
 export function ToastHost() {
   const toasts = store.use()
+  useEffect(() => {
+    window.addEventListener('hashchange', dropEarlier)
+    return () => window.removeEventListener('hashchange', dropEarlier)
+  }, [])
   return (
     <div
       role="status"

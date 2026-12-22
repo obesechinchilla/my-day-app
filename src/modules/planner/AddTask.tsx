@@ -19,6 +19,7 @@ export function AddTask({ day }: { day: Day }) {
   const [showTime, setShowTime] = useState(draft.time !== '')
   const weekdays = draft.weekdays ?? []
   const [showRepeat, setShowRepeat] = useState(weekdays.length > 0)
+  const [needsDay, setNeedsDay] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
 
   async function submit(event: FormEvent) {
@@ -26,6 +27,7 @@ export function AddTask({ day }: { day: Day }) {
     // Focus inside the tap, so the phone keeps the keyboard open for the next task.
     titleRef.current?.focus()
     if (!draft.title.trim()) return
+    if (showRepeat && !weekdays.length) return setNeedsDay(true)
     // Clear before saving, so a double tap doesn't add twice.
     clearDraft(EMPTY)
     setShowTime(false)
@@ -54,6 +56,7 @@ export function AddTask({ day }: { day: Day }) {
   function toggleRepeat() {
     if (showRepeat) setDraft({ ...draft, weekdays: [] })
     setShowRepeat(!showRepeat)
+    setNeedsDay(false)
   }
 
   function toggleTime() {
@@ -101,7 +104,14 @@ export function AddTask({ day }: { day: Day }) {
       )}
       {showRepeat && (
         <div className="mt-3">
-          <WeekdayPicker value={weekdays} onChange={(next) => setDraft({ ...draft, weekdays: next })} />
+          <WeekdayPicker
+            value={weekdays}
+            error={needsDay && 'Escolha pelo menos um dia ou toque de novo em Repetir.'}
+            onChange={(next) => {
+              setDraft({ ...draft, weekdays: next })
+              setNeedsDay(false)
+            }}
+          />
         </div>
       )}
     </form>

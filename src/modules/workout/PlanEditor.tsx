@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { WorkoutPlan } from '@/shared/db'
 import { navigate } from '@/shared/lib/router'
 import { useDraft } from '@/shared/lib/useDraft'
@@ -19,6 +19,13 @@ import {
 } from './data'
 import { ExerciseNameField } from './ExerciseNameField'
 import { isSameExercise } from './exercises'
+
+/** The return key puts the keyboard away. Saving would leave the screen with the plan half done. */
+function closeKeyboard(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+  event.preventDefault()
+  event.target.blur()
+}
 
 /** What the person can see, to tell whether anything changed. */
 const contentOf = (draft: PlanDraft) => JSON.stringify(draft, (key, value: unknown) => (key === 'picked' ? undefined : value))
@@ -106,10 +113,11 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   return (
     <>
       <PageHeader title={plan ? 'Editar ficha' : 'Nova ficha'} back="/academia" />
-      <form ref={form} onSubmit={save} noValidate className="mx-auto max-w-xl">
+      <form ref={form} onSubmit={save} onKeyDown={closeKeyboard} noValidate className="mx-auto max-w-xl">
         <TextField
           label="Nome da ficha"
           placeholder="Ex.: Treino A"
+          enterKeyHint="done"
           value={draft.name}
           error={errors?.name}
           autoFocus={!plan}

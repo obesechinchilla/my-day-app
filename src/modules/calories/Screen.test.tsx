@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
+import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
@@ -182,7 +183,7 @@ it('points out edits left unsaved, and discards them with undo', async () => {
   await addMeal(today(), { name: 'Lanche', kcal: 100, time: '16:00' })
   render(<Page />)
   await user.click(await button(/Editar$/))
-  await user.type(screen.getByLabelText('Calorias (kcal)'), '0')
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '1000')
   // Only for what was left from before.
   expect(screen.queryByText('Alterações não salvas')).not.toBeInTheDocument()
   await user.click(await button('Fechar'))
@@ -224,4 +225,20 @@ it('keeps the weight and macros of a recent meal picked in Total', async () => {
   // One pick does not change how the next meal starts.
   await user.click(await button('Registrar refeição'))
   expect(screen.getByLabelText('Total')).toBeChecked()
+})
+
+it('moves a meal to the day before, without moving its XP', async () => {
+  const yesterday = addDays(today(), -1)
+  await addMeal(today(), { name: 'Janta', kcal: 700, time: '00:10' })
+  const events = await listEvents()
+  render(<Page />)
+  await user.click(await button(/Janta.*Editar$/))
+  // The keyboard stays closed until a field is chosen.
+  expect(screen.getByLabelText(/^Nome/)).not.toHaveFocus()
+  fireEvent.change(screen.getByLabelText('Dia', { selector: 'input' }), { target: { value: yesterday } })
+  await user.click(await button('Salvar'))
+  expect(await screen.findByText('Refeição passada para ontem')).toBeVisible()
+  expect(await listMeals(today())).toEqual([])
+  expect(await listMeals(yesterday)).toMatchObject([{ name: 'Janta', kcal: 700 }])
+  expect(await listEvents()).toEqual(events)
 })

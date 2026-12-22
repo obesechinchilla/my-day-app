@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type Ref, type TextareaHTMLAttributes } from 'react'
+import { useId, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
 
 interface Common {
   label: string
@@ -33,12 +33,24 @@ function useField({ label, hideLabel, hint, error }: Common) {
 
 type TextFieldProps = Common & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }
 
-export function TextField({ label, hideLabel, hint, error, className = '', ...rest }: TextFieldProps) {
+/** Typing replaces a number that was already there. Without it, 5 typed over 4 portions becomes 45. */
+const isNumber = (inputMode?: string) => inputMode === 'numeric' || inputMode === 'decimal'
+
+export function TextField({ label, hideLabel, hint, error, className = '', onFocus, onKeyDown, ...rest }: TextFieldProps) {
   const f = useField({ label, hideLabel, hint, error })
+  function focus(event: FocusEvent<HTMLInputElement>) {
+    if (isNumber(rest.inputMode)) event.target.select()
+    onFocus?.(event)
+  }
+  function keyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // Results are already on screen: the search key only puts the keyboard away.
+    if (rest.type === 'search' && event.key === 'Enter') event.currentTarget.blur()
+    onKeyDown?.(event)
+  }
   return (
     <div className={`min-w-0 ${className}`}>
       {f.labelNode}
-      <input {...f.control} autoComplete="off" {...rest} className={`${CONTROL} h-12`} />
+      <input {...f.control} autoComplete="off" {...rest} onFocus={focus} onKeyDown={keyDown} className={`${CONTROL} h-12`} />
       {f.messageNode}
     </div>
   )

@@ -1,21 +1,24 @@
 import { useLayoutEffect, useRef } from 'react'
+import { isPlaceKept } from '@/shared/lib/keepPlace'
 
 const GIVE_UP_MS = 1500
 
 /** Position of each screen on the way here, so going back shows the same place. */
 export function createScrollMemory() {
   const trail: { path: string; top: number }[] = []
+  const places = new Map<string, number>()
   return {
     /** Call when leaving `from`, before the screen changes. */
     leave(from: string, top: number) {
       trail.push({ path: from, top })
+      places.set(from, top)
       if (trail.length > 30) trail.shift()
     },
-    /** Where `to` should open: its old place when it is the screen we came from, else the top. */
+    /** Where `to` should open: its old place when it is the screen we came from or asked to be kept, else the top. */
     enter(to: string): number {
       // The last item is the screen just left; the one before it is where a "back" leads.
       const before = trail.at(-2)
-      if (before?.path !== to) return 0
+      if (before?.path !== to) return isPlaceKept(to) ? (places.get(to) ?? 0) : 0
       trail.splice(-2)
       return before.top
     },

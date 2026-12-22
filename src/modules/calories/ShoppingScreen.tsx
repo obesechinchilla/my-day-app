@@ -1,7 +1,8 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { ShoppingItem } from '@/shared/db'
 import { navigate } from '@/shared/lib/router'
 import { useDraft } from '@/shared/lib/useDraft'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, CheckIcon, EmptyState, IconButton, PageHeader, PlusIcon, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
 import { listRecipes } from './recipes'
@@ -82,10 +83,15 @@ function ShoppingRow({ item }: { item: ShoppingItem }) {
     if (undo) showToast('Item excluído', { undo })
   }
 
+  function check(event: ChangeEvent<HTMLInputElement>) {
+    if (isTapOnNextRow(item.id, event.target.closest('ul'), event.timeStamp)) return
+    void setChecked(item.id, event.target.checked)
+  }
+
   return (
     <li className="flex items-center">
       <label className="has-focus-visible:outline-planner-strong flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl py-2 pl-4 has-focus-visible:outline-3">
-        <input type="checkbox" className="sr-only" checked={done} onChange={(e) => setChecked(item.id, e.target.checked)} />
+        <input type="checkbox" className="sr-only" checked={done} onChange={check} />
         <span
           aria-hidden="true"
           className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${done ? 'bg-calories-strong text-on-strong border-transparent' : 'border-control'}`}

@@ -40,6 +40,7 @@ export function RecipesScreen() {
           {recipes.length >= SEARCH_FROM && (
             <TextField
               type="search"
+              enterKeyHint="search"
               label="Buscar receita ou ingrediente"
               hideLabel
               placeholder="Buscar receita ou ingrediente"

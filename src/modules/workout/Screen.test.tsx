@@ -208,3 +208,16 @@ it('goes back to the saved load when a change could not be saved', async () => {
   expect(screen.getByText(/Não foi possível salvar/)).toBeInTheDocument()
   where.mockRestore()
 })
+
+it('takes a new load on to the next sets once the set is done', async () => {
+  await savePlan({ ...plan, exercises: [{ ...plan.exercises[0]!, sets: '4' }] })
+  const { session } = (await startWorkout('A'))!
+  // The last set is heavier on purpose.
+  await updateSet(session.id, 'e', 3, { load: 60 })
+  const user = open(`/academia/treino/${session.id}`)
+  const loads = () => screen.getAllByLabelText(/^Carga/).map((e) => (e as HTMLInputElement).value)
+  await user.type(await screen.findByLabelText('Carga em kg, série 1 de Supino'), '42,5')
+  expect(loads()).toEqual(['42,5', '40', '40', '60'])
+  await user.click(screen.getByRole('button', { name: 'Feita, série 1 de Supino' }))
+  await waitFor(() => expect(loads()).toEqual(['42,5', '42,5', '42,5', '60']))
+})

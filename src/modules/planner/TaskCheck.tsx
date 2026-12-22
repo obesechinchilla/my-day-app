@@ -1,19 +1,8 @@
 import type { MouseEvent } from 'react'
 import type { Task } from '@/shared/db'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { CheckIcon, showToast } from '@/shared/ui'
 import { setTaskDone } from './data'
-
-/** The row leaves the list when checked and the next one takes its place, under the same finger. */
-const DOUBLE_TAP_MS = 400
-let last: { taskId: string; list: Element | null; at: number } | null = null
-
-/** The same task can be reopened right away; only another one of the same list is guarded. */
-function isDoubleTap(taskId: string, list: Element | null, at: number) {
-  const again = last !== null && taskId !== last.taskId && list === last.list && at - last.at < DOUBLE_TAP_MS
-  // A repeated tap, or a key held down, keeps the guard up.
-  last = { taskId: again && last ? last.taskId : taskId, list, at }
-  return again
-}
 
 /** Where the focus goes when the row leaves the list: a neighbour, else the screen. */
 function nextFocus(button: HTMLElement) {
@@ -33,7 +22,7 @@ export function TaskCheck({ task, onCompleted }: TaskCheckProps) {
   const done = task.completedAt !== null
 
   async function toggle(event: MouseEvent<HTMLButtonElement>) {
-    if (isDoubleTap(task.id, event.currentTarget.closest('ul'), event.timeStamp)) return
+    if (isTapOnNextRow(task.id, event.currentTarget.closest('ul'), event.timeStamp)) return
     // Clicks made with the keyboard have no count.
     const focusNext = event.detail === 0 ? nextFocus(event.currentTarget) : null
     const undo = await setTaskDone(task.id, !done)

@@ -41,3 +41,17 @@ it('waits for an open panel before an undo goes away', () => {
   wait(3000)
   expect(screen.queryByText('Nota excluída')).not.toBeInTheDocument()
 })
+
+it('takes only the last message to another screen, with any shown together', () => {
+  const leave = () => act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+  render(<ToastHost />)
+  act(() => showToast('A', { undo: () => {} }))
+  wait(3000)
+  act(() => showToast('B', { undo: () => {} }))
+  leave()
+  expect(screen.queryByText('A')).not.toBeInTheDocument()
+  act(() => showToast('C'))
+  leave()
+  expect(screen.getByText('B')).toBeInTheDocument()
+  expect(screen.getByText('C')).toBeInTheDocument()
+})

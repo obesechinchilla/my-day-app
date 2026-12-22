@@ -79,6 +79,7 @@ export function ExerciseNameField({ value, error, autoFocus, own, onChange, onPi
       <TextField
         label="Exercício"
         placeholder="Ex.: Supino"
+        enterKeyHint="done"
         autoFocus={autoFocus}
         value={value}
         error={error}

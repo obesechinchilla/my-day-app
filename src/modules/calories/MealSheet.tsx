@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { Macros, Meal } from '@/shared/db'
-import { formatDay, nowTime, type Day } from '@/shared/lib/dates'
+import { formatDay, isDay, nowTime, type Day } from '@/shared/lib/dates'
 import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -30,6 +30,8 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
     time: meal?.time ?? '',
     /** Day the time was typed for: in a draft found on another day, it no longer holds. */
     timeDay: day,
+    /** Only for a meal being edited. */
+    day: meal?.day ?? day,
     byWeight: meal ? !!meal.weight : lastByWeight,
     grams: meal?.weight ? decimalText(meal.weight.grams) : '',
     per100: meal?.weight ? decimalText(meal.weight.kcalPer100g) : '',
@@ -80,9 +82,11 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
     saving.current = true
     try {
       const input = { name: draft.name, kcal: kcal ?? 0, weight: draft.byWeight ? weight : null, time: draft.time || openedAt }
-      if (meal) await updateMeal(meal.id, input)
+      const moved = meal && isDay(draft.day) && draft.day <= today && draft.day !== meal.day ? draft.day : undefined
+      if (meal) await updateMeal(meal.id, input, moved)
       else await addMeal(day, input)
       finish()
+      if (moved) showToast(`Refeição passada para ${formatDay(moved, today).toLowerCase()}`)
     } finally {
       saving.current = false
     }
@@ -118,7 +122,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   return (
     <Sheet title={meal ? 'Editar refeição' : 'Registrar refeição'} onClose={onClose}>
       <form onSubmit={save} className="grid gap-4">
-        {day !== today && <p className="font-semibold">Dia: {formatDay(day, today)}</p>}
+        {!meal && day !== today && <p className="font-semibold">Dia: {formatDay(day, today)}</p>}
         {meal && (
           <UnsavedEdits
             value={draft}
@@ -157,7 +161,8 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             label="Nome (opcional)"
             placeholder={draft.byWeight ? 'Ex.: arroz' : 'Refeição'}
             enterKeyHint={pending ? 'next' : 'done'}
-            data-autofocus
+            // An edit is nearly always of the amount: the keyboard over the name would only hide it.
+            data-autofocus={meal ? undefined : true}
             onKeyDown={(e) => goOnEnter(e, pending)}
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -230,6 +235,9 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             onChange={(e) => setDraft({ ...draft, time: e.target.value })}
           />
         </div>
+        {meal && (
+          <TextField label="Dia" type="date" max={today} value={draft.day} onChange={(e) => setDraft({ ...draft, day: e.target.value })} />
+        )}
         {draft.byWeight && macros && <MacroList macros={macros} label="Macros calculados" />}
         <Button type="submit">Salvar</Button>
         {draft.byWeight && <FoodSource />}

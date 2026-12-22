@@ -7,7 +7,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, RepeatIcon, showToast } from '@/shared/ui'
 import { AddTask } from './AddTask'
-import { listOverdue, moveTasks } from './data'
+import { listOverdue, moveTasks, setTaskDone } from './data'
 import { EditTask } from './EditTask'
 import { movedText } from './movedText'
 import { repeatText } from './repeats'
@@ -50,24 +50,36 @@ function MoveButton({ task, day, today }: { task: Task; day: Day; today: Day }) 
 
 const OVERDUE_SHOWN = 5
 
-function OverdueBlock({ today }: { today: Day }) {
+function OverdueBlock({ today, onEdit }: { today: Day; onEdit: (task: Task) => void }) {
   const overdue = useLiveQuery(() => listOverdue(today), today)
   if (!overdue?.length) return null
   const more = overdue.length - OVERDUE_SHOWN
   return (
-    <section aria-label="De dias anteriores" className="bg-planner rounded-card mb-4 py-3 pr-1 pl-4">
-      <h2 className="text-planner-ink font-bold">De dias anteriores</h2>
+    <section aria-label="De dias anteriores" className="bg-planner rounded-card mb-4 py-3 pr-1 pl-1">
+      <h2 className="text-planner-ink px-3 font-bold">De dias anteriores</h2>
       <ul>
         {overdue.slice(0, OVERDUE_SHOWN).map((task) => (
-          <li key={task.id} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-medium">{task.title}</span>
+          <li key={task.id} className="flex items-center gap-1">
+            <TaskCheck
+              task={task}
+              onCompleted={() => showToast('Tarefa concluída', { undo: async () => void (await setTaskDone(task.id, false)) })}
+            />
+            <button
+              type="button"
+              aria-label={`Editar ${task.title}`}
+              aria-haspopup="dialog"
+              onClick={() => onEdit(task)}
+              className="min-h-12 min-w-0 flex-1 truncate text-left font-medium"
+            >
+              {task.title}
+            </button>
             <MoveButton task={task} day={task.day} today={today} />
           </li>
         ))}
       </ul>
-      {more > 0 && <p className="text-planner-ink text-sm">e mais {plural(more, 'tarefa', 'tarefas')}</p>}
+      {more > 0 && <p className="text-planner-ink px-3 text-sm">e mais {plural(more, 'tarefa', 'tarefas')}</p>}
       {overdue.length > 1 && (
-        <Button variant="secondary" onClick={() => move(overdue, today, today)} className="mt-2 px-4">
+        <Button variant="secondary" onClick={() => move(overdue, today, today)} className="mt-2 ml-3 px-4">
           Trazer todas para hoje
         </Button>
       )}
@@ -135,7 +147,7 @@ export function Screen({ path }: { path: string[] }) {
       </PageHeader>
       <DaySwitcher day={day} today={today} onChange={goTo} />
       <AddTask day={day} />
-      {day === today && <OverdueBlock today={today} />}
+      {day === today && <OverdueBlock today={today} onEdit={(task) => setEditing({ task, repeat: repeatOf(task) })} />}
 
       {tasks?.length === 0 && (
         <EmptyState title={day === today ? 'Nada planejado para hoje' : 'Nada planejado para este dia'}>
