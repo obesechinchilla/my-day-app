@@ -34,33 +34,35 @@ function Editor({ note }: { note: Note }) {
   // A field typed in is shown from here, not from `note`, so saving never moves the cursor.
   const [typed, setTyped] = useState<NoteChanges>({})
   const fields = { title: note.title, body: note.body, tags: note.tags, ...typed }
-  /** Goes along with the next save. */
+  /** Until its save is confirmed, a field goes along with every other one. */
   const unsaved = useRef<NoteChanges>({})
   const [status, setStatus] = useState<'untouched' | 'saved' | 'failed'>('untouched')
 
   function change(changes: NoteChanges) {
     setTyped({ ...typed, ...changes })
     const sent = { ...unsaved.current, ...changes }
+    unsaved.current = sent
     updateNote(note.id, sent).then(
       () => {
-        // Only what went along: another field may have failed meanwhile.
-        for (const field of Object.keys(sent) as (keyof NoteChanges)[]) delete unsaved.current[field]
+        // Otherwise something newer is on its way.
+        if (unsaved.current === sent) unsaved.current = {}
         setStatus('saved')
       },
-      () => {
-        unsaved.current = { ...unsaved.current, ...sent }
-        setStatus('failed')
-      },
+      () => setStatus('failed'),
     )
   }
 
-  // Coming back to the app shows what was saved meanwhile in another window, before more is typed over it.
+  // Coming back to this window shows what was saved meanwhile in another window, before more is typed over it.
   useEffect(() => {
     const forget = () => {
-      if (document.visibilityState === 'hidden' && !Object.keys(unsaved.current).length) setTyped({})
+      if (!Object.keys(unsaved.current).length) setTyped({})
     }
+    window.addEventListener('blur', forget)
     document.addEventListener('visibilitychange', forget)
-    return () => document.removeEventListener('visibilitychange', forget)
+    return () => {
+      window.removeEventListener('blur', forget)
+      document.removeEventListener('visibilitychange', forget)
+    }
   }, [])
 
   async function remove() {

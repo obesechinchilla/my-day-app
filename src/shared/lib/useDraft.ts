@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const PREFIX = 'draft:'
 
+/** Drafts that did not fit in the storage. What is stored for them is older. */
+const unwritten = new Map<string, unknown>()
+
 function read<T>(key: string): T | undefined {
+  if (unwritten.has(key)) return unwritten.get(key) as T
   try {
     const raw = localStorage.getItem(PREFIX + key)
     return raw === null ? undefined : (JSON.parse(raw) as T)
@@ -13,6 +17,7 @@ function read<T>(key: string): T | undefined {
 
 /** Forgets a draft from outside the component that writes it. */
 export function forgetDraft(key: string) {
+  unwritten.delete(key)
   try {
     localStorage.removeItem(PREFIX + key)
   } catch {
@@ -33,7 +38,7 @@ const show = (key: string, value: unknown) => open.get(key)?.forEach((set) => se
 export function useDraft<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => read<T>(key) ?? initial)
 
-  /** For later changes when the storage is blocked. */
+  /** For later changes when there is no draft yet. */
   const latest = useRef(value)
 
   useEffect(() => {
@@ -57,8 +62,9 @@ export function useDraft<T>(key: string, initial: T) {
       show(key, next)
       try {
         localStorage.setItem(PREFIX + key, JSON.stringify(next))
+        unwritten.delete(key)
       } catch {
-        // Storage full or blocked: keep working in memory.
+        unwritten.set(key, next)
       }
     },
     [key],

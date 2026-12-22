@@ -60,3 +60,16 @@ it('an undo from a closed screen reaches the one opened after it, with its later
   act(undo)
   expect(second.result.current[0]).toEqual(['a', 'c', 'b'])
 })
+
+it('undoes from the latest text when the storage is full', () => {
+  const { result } = renderHook(() => useDraft('t', ''))
+  act(() => result.current[1]('antes'))
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('full')
+  })
+  act(() => result.current[1]('antes e depois'))
+  act(() => result.current[1]((now) => now + '!'))
+  expect(result.current[0]).toBe('antes e depois!')
+  full.mockRestore()
+  act(() => result.current[2](''))
+})
