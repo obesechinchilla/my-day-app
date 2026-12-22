@@ -1,6 +1,6 @@
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { BASE_INDEXES, MIGRATIONS, type Dump, type Migration } from './migrations'
-import type { Meal, Note, Setting, Task, WorkoutPlan, WorkoutSession, XpEvent } from './tables'
+import type { Meal, Note, Setting, Task, WaterEntry, WorkoutPlan, WorkoutSession, XpEvent } from './tables'
 
 async function upgrade(tx: Transaction, migration: Migration) {
   if (!migration.migrate) return
@@ -17,6 +17,7 @@ async function upgrade(tx: Transaction, migration: Migration) {
 export class AppDatabase extends Dexie {
   declare tasks: Table<Task, string>
   declare meals: Table<Meal, string>
+  declare water: Table<WaterEntry, string>
   declare workoutPlans: Table<WorkoutPlan, string>
   declare workoutSessions: Table<WorkoutSession, string>
   declare notes: Table<Note, string>

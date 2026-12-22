@@ -25,7 +25,10 @@ export const BASE_INDEXES: Record<string, string> = {
   xpEvents: 'id, day, recordId',
 }
 
-export const MIGRATIONS: Migration[] = []
+export const MIGRATIONS: Migration[] = [
+  // Water log, a new empty table.
+  { version: 2, indexes: { water: 'id, day, createdAt' } },
+]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1
 

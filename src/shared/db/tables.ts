@@ -21,6 +21,14 @@ export interface Meal {
   createdAt: string
 }
 
+export interface WaterEntry {
+  id: string
+  ml: number
+  day: Day
+  time: string
+  createdAt: string
+}
+
 export interface PlanExercise {
   id: string
   name: string
@@ -122,6 +130,10 @@ export const TABLES = {
   meals: {
     indexes: 'id, day, createdAt',
     isValid: shape({ id, name: str, kcal: num, day: isDay, time, createdAt: instant }),
+  },
+  water: {
+    indexes: 'id, day, createdAt',
+    isValid: shape({ id, ml: num, day: isDay, time, createdAt: instant }),
   },
   workoutPlans: {
     indexes: 'id, createdAt',

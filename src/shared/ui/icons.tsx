@@ -30,6 +30,7 @@ const icon = (paths: ReactNode) =>
 export const SunIcon = icon(<><circle cx="12" cy="12" r="4" /><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1" /></>)
 export const PlannerIcon = icon(<><path d="M4 6.5 5.5 8 8 5M4 16.5 5.5 18 8 15M12 7h8M12 17h8" /></>)
 export const CaloriesIcon = icon(<><path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.500 3v18M17 21v-7M17 14c-2.500 0-3.500-2-3.500-5s1.500-6 3.500-6 3.500 3 3.500 6-1 5-3.500 5Z" /></>)
+export const WaterIcon = icon(<path d="M12 3.500c3.500 4 6 7 6 10.500a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-10.500Z" />)
 export const WorkoutIcon = icon(<path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11" />)
 export const NotesIcon = icon(<path d="M5 4h14v10l-6 6H5ZM19 14h-6v6M9 9h6" />)
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />)

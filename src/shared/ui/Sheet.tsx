@@ -2,6 +2,35 @@ import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react
 import { IconButton } from './Button'
 import { CloseIcon } from './icons'
 
+/**
+ * Keeps the dialog over the part of the screen that is really visible. The iPhone keyboard covers
+ * the page without resizing it, so anything fixed to the bottom would stay behind the keyboard.
+ */
+function followVisibleArea(dialog: HTMLDialogElement): () => void {
+  const view = window.visualViewport
+  if (!view) return () => {}
+  const place = () => {
+    // Zoomed in by the user: moving the panel would fight the gesture.
+    if (Math.abs(view.scale - 1) > 0.01) return
+    // Some iOS versions keep an old offset after the keyboard closes; the limit ignores it.
+    const limit = Math.max(0, document.documentElement.clientHeight - view.height)
+    dialog.style.top = `${Math.min(Math.max(0, view.offsetTop), limit)}px`
+    dialog.style.height = `${view.height}px`
+  }
+  const resize = () => {
+    place()
+    const field = document.activeElement
+    if (field !== dialog && dialog.contains(field)) field?.scrollIntoView({ block: 'nearest' })
+  }
+  place()
+  view.addEventListener('resize', resize)
+  view.addEventListener('scroll', place)
+  return () => {
+    view.removeEventListener('resize', resize)
+    view.removeEventListener('scroll', place)
+  }
+}
+
 interface SheetProps {
   title: string
   onClose: () => void
@@ -27,6 +56,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
     const dialog = ref.current!
     const opener = document.activeElement
     dialog.showModal()
+    const unfollow = followVisibleArea(dialog)
     dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     const cancel = (event: Event) => {
       if (event.target !== dialog) return
@@ -35,6 +65,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
     }
     dialog.addEventListener('cancel', cancel)
     return () => {
+      unfollow()
       dialog.removeEventListener('cancel', cancel)
       dialog.close()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
@@ -46,9 +77,9 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       ref={ref}
       aria-labelledby={titleId}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
-      className="animate-rise bg-canvas text-ink fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-3xl"
+      className="text-ink fixed inset-x-0 top-0 bottom-auto m-0 h-dvh max-h-none w-full max-w-none flex-col justify-end overflow-hidden bg-transparent open:flex sm:items-center sm:justify-center"
     >
-      <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="animate-rise bg-canvas max-h-[92%] w-full overflow-y-auto overscroll-contain rounded-t-3xl px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 id={titleId} className="min-w-0 text-xl font-bold break-words">
             {title}

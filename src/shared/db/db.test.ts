@@ -57,6 +57,19 @@ describe('migrations', () => {
     expect(migrateDump({ notes: [note] }, 1, sample)).toEqual({ notes: [{ ...note, pinned: 0 }] })
     expect(migrateDump({ notes: [note] }, 2, sample)).toEqual({ notes: [note] })
   })
+  it('adds the water table to a version 1 database and accepts a version 1 backup', async () => {
+    const old = new AppDatabase('migration-water', [])
+    await old.notes.add(note)
+    old.close()
+    const upgraded = new AppDatabase('migration-water')
+    expect(await upgraded.notes.toArray()).toEqual([note])
+    expect(await upgraded.water.count()).toBe(0)
+    upgraded.close()
+    await Dexie.delete('migration-water')
+
+    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [note] } }))
+    expect(backup.tables).toMatchObject({ notes: [note], water: [] })
+  })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })
     const declared = Object.fromEntries(Object.entries(TABLES).map(([name, t]) => [name, t.indexes]))

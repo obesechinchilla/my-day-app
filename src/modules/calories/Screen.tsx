@@ -22,6 +22,7 @@ import { deleteMeal, getGoal, listMeals, recentMeals, repeatMeal, totalKcal } fr
 import { GoalBar } from './GoalBar'
 import { GoalSheet } from './GoalSheet'
 import { MealSheet } from './MealSheet'
+import { WaterSection } from './WaterSection'
 
 const tone = TONES.calories
 
@@ -49,6 +50,7 @@ export function Screen({ path }: { path: string[] }) {
             Registrar refeição
           </Button>
           <RepeatMeals day={day} />
+          <WaterSection key={day} day={day} />
         </div>
         <section aria-labelledby="day-meals" className="min-w-0">
           <h2 id="day-meals" className="mb-2 text-lg font-bold">

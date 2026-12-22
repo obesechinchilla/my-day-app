@@ -1,15 +1,28 @@
+import type { Meal } from '@/shared/db'
 import { formatNumber } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { TONES } from '@/shared/ui'
 import { getGoal, listMeals, totalKcal } from './data'
 import { GoalBar } from './GoalBar'
+import { WaterQuickAdd } from './WaterQuickAdd'
 
 export function TodaySummary() {
   const today = useToday()
   const meals = useLiveQuery(() => listMeals(today), today)
   const goal = useLiveQuery(getGoal)
   if (!meals || goal === undefined) return null
+  return (
+    <div className="flex h-full flex-col justify-between gap-3">
+      <div>
+        <Total meals={meals} goal={goal} />
+      </div>
+      <WaterQuickAdd day={today} />
+    </div>
+  )
+}
+
+function Total({ meals, goal }: { meals: Meal[]; goal: number | null }) {
   if (meals.length === 0) return <p className={TONES.calories.ink}>Nada registrado hoje</p>
 
   const total = totalKcal(meals)
