@@ -43,7 +43,7 @@ export function ProgressScreen() {
   return (
     <>
       <PageHeader title="Progresso" back="/" />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <section aria-label="Nível e sequência" className="bg-hero text-hero-ink rounded-card p-4">
           <p className="text-hero-muted text-sm font-medium">Nível</p>
           <p className="text-6xl leading-none font-extrabold tabular-nums">{progress.level}</p>
@@ -58,7 +58,7 @@ export function ProgressScreen() {
             fill="bg-hero-accent"
             track="bg-white/20"
           />
-          <dl className="my-5 grid grid-cols-3 gap-2">
+          <dl className="my-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-2">
             {[
               ['Sequência', plural(progress.streak, 'dia', 'dias')],
               ['Maior', plural(progress.longestStreak, 'dia', 'dias')],
@@ -84,7 +84,7 @@ export function ProgressScreen() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {MODULES.map((m) => (
               <li key={m.id} className={`rounded-card p-4 ${TONES[m.tone].soft}`}>
-                <div className={`flex items-center gap-2 font-bold ${TONES[m.tone].ink}`}>
+                <div className={`flex flex-wrap items-center gap-x-2 font-bold ${TONES[m.tone].ink}`}>
                   <m.icon size={20} />
                   <h3 className="flex-1">{m.name}</h3>
                   <span className="tabular-nums">{formatNumber(progress.xpByModule[m.id] ?? 0)} XP</span>

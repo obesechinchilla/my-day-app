@@ -6,7 +6,7 @@ import { MoreIcon, Sheet, SunIcon, TONES, type IconProps } from '@/shared/ui'
 /** The bottom bar fits five items; with more modules, the last one becomes "Mais". */
 const MAX_MODULES = 4
 
-const ITEM = 'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold'
+const ITEM = 'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[min(0.75rem,3.75vw)] font-semibold'
 
 function Item({ icon: Icon, label, active, pill }: { icon: ComponentType<IconProps>; label: string; active: boolean; pill: string }) {
   return (

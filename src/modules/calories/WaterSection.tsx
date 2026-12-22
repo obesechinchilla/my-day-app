@@ -23,7 +23,7 @@ export function WaterSection({ day }: { day: Day }) {
 
   return (
     <section aria-labelledby="day-water" className="bg-surface rounded-card mt-3 p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="day-water" className="flex items-center gap-2 text-lg font-bold">
           <WaterIcon size={20} />
           Água

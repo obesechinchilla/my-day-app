@@ -9,7 +9,7 @@ export function WeekDots({ progress, today }: { progress: Progress; today: Day }
   const active = new Set(progress.activeDays)
   const monday = weekStart(today)
   return (
-    <ol className="flex justify-between" aria-label="Esta semana">
+    <ol className="grid grid-cols-7 gap-1" aria-label="Esta semana">
       {LETTERS.map((letter, i) => {
         const day = addDays(monday, i)
         const done = active.has(day)
@@ -21,7 +21,7 @@ export function WeekDots({ progress, today }: { progress: Progress; today: Day }
             </span>
             <span
               aria-hidden="true"
-              className={`grid size-7 place-items-center rounded-full ${
+              className={`grid aspect-square w-full max-w-7 place-items-center rounded-full ${
                 done ? 'bg-hero-accent text-hero' : day === today ? 'border-hero-accent border-2' : 'border-hero-muted/50 border'
               }`}
             >

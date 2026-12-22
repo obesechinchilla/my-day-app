@@ -60,6 +60,11 @@
 }
 
 @layer base {
+  /* A column never grows past its container, which would cut the screen when the text is large. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;

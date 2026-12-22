@@ -5,6 +5,8 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { TextField } from '@/shared/ui'
 import { MAX_GRAMS, MAX_KCAL_PER_100G, parseGrams, parseKcalPer100g, recentFoods, type Food } from './data'
 import { findFoods } from './findFoods'
+import { measuresOf, type Measure } from './measures'
+import { MAX_RECIPE_GRAMS } from './recipes'
 
 /** A food being typed. `macros` come with a food of the list. */
 export interface FoodText {
@@ -69,28 +71,52 @@ interface WeightFieldsProps {
 
 export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: WeightFieldsProps) {
   const errorIn = (field: FoodError['field']) => (error?.field === field ? error.message : null)
+  const measures = measuresOf(text.name)
+
+  /** Adds, so two taps are two units. */
+  function add(measure: Measure) {
+    const grams = (parseGrams(text.grams, MAX_RECIPE_GRAMS) ?? 0) + measure.grams
+    onChange({ grams: decimalText(Math.round(grams * 10) / 10) })
+  }
+
   return (
-    <div className="grid grid-cols-2 items-start gap-3">
-      <TextField
-        ref={gramsRef}
-        label="Peso (g)"
-        inputMode="decimal"
-        enterKeyHint="done"
-        value={text.grams}
-        error={errorIn('grams')}
-        onChange={(e) => onChange({ grams: e.target.value })}
-      />
-      <TextField
-        ref={per100Ref}
-        label="kcal em 100 g"
-        hint="Da lista ou do rótulo"
-        inputMode="decimal"
-        enterKeyHint="done"
-        value={text.per100}
-        error={errorIn('per100')}
-        // Other calories mean another food, so the macros no longer apply.
-        onChange={(e) => onChange({ per100: e.target.value, macros: null })}
-      />
+    <div>
+      {measures.length > 0 && (
+        <div role="group" aria-label="Somar ao peso" className="mb-3 flex flex-wrap gap-2">
+          {measures.map((measure) => (
+            <button
+              key={measure.label}
+              type="button"
+              className="bg-surface min-h-11 rounded-full px-4 text-sm font-semibold tabular-nums transition-transform active:scale-[0.98]"
+              onClick={() => add(measure)}
+            >
+              + {measure.label} <span className="text-muted font-normal">({formatNumber(measure.grams)} g)</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-2 items-start gap-3">
+        <TextField
+          ref={gramsRef}
+          label="Peso (g)"
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={text.grams}
+          error={errorIn('grams')}
+          onChange={(e) => onChange({ grams: e.target.value })}
+        />
+        <TextField
+          ref={per100Ref}
+          label="kcal em 100 g"
+          hint="Da lista ou do rótulo"
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={text.per100}
+          error={errorIn('per100')}
+          // Other calories mean another food, so the macros no longer apply.
+          onChange={(e) => onChange({ per100: e.target.value, macros: null })}
+        />
+      </div>
     </div>
   )
 }
@@ -98,7 +124,7 @@ export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: Wei
 export function FoodSource() {
   return (
     <p className="text-muted text-sm">
-      Lista de alimentos: TACO, 4ª edição (NEPA/UNICAMP, 2011) e USDA. Os valores variam com a marca e o preparo.
+      Alimentos: TACO, 4ª edição (NEPA/UNICAMP, 2011) e USDA. Medidas: IBGE (POF 2008-2009), Guia Alimentar (Ministério da Saúde, 2008) e USDA. Os valores variam com a marca, o preparo e o tamanho.
     </p>
   )
 }

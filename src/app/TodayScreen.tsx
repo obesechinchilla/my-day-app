@@ -17,7 +17,7 @@ function ProgressBlock() {
   const { progress } = data
   return (
     <section aria-label="Seu progresso" className="bg-hero text-hero-ink rounded-card relative p-4">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3">
         <Link to="/progresso" className="after:absolute after:inset-0 after:rounded-[inherit]">
           <span className="text-hero-muted block text-sm font-medium">Nível</span>
           <span className="block text-5xl leading-none font-extrabold tabular-nums">{progress.level}</span>
@@ -37,7 +37,7 @@ function ProgressBlock() {
           fill="bg-hero-accent"
           track="bg-white/20"
         />
-        <p className="text-hero-muted mt-1.5 flex justify-between text-sm tabular-nums">
+        <p className="text-hero-muted mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
           <span>
             {formatNumber(progress.levelXp)} de {formatNumber(progress.levelSize)} XP
           </span>
@@ -86,7 +86,7 @@ export function TodayScreen() {
           <SettingsIcon />
         </Link>
       </header>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <ProgressBlock />
         <div className="grid grid-cols-2 gap-3">
           {MODULES.map((m) => (

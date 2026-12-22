@@ -63,7 +63,7 @@ export function SettingsScreen() {
   return (
     <>
       <PageHeader title="Ajustes" back="/" />
-      <div className="grid max-w-xl gap-4">
+      <div className="grid max-w-xl grid-cols-1 gap-4">
         <section aria-labelledby="data-title" className="bg-surface rounded-card p-4">
           <h2 id="data-title" className="text-lg font-bold">
             Seus dados
@@ -106,7 +106,7 @@ export function SettingsScreen() {
 
         <fieldset className="bg-surface rounded-card p-4">
           <legend className="float-left mb-3 w-full text-lg font-bold">Aparência</legend>
-          <div className="bg-canvas clear-both grid grid-cols-3 rounded-full p-1">
+          <div className="bg-canvas clear-both grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] rounded-3xl p-1">
             {THEMES.map(([value, label]) => (
               <label
                 key={value}

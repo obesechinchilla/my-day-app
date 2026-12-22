@@ -10,7 +10,7 @@ interface Common {
 
 /** 16px text or larger: iPhones zoom the page on smaller fields. */
 const CONTROL =
-  'w-full min-w-0 rounded-xl border border-control bg-surface px-3.5 text-base text-ink placeholder:text-muted aria-invalid:border-danger'
+  'w-full min-w-0 rounded-xl border border-control bg-surface px-[14px] text-base text-ink placeholder:text-muted aria-invalid:border-danger'
 
 function useField({ label, hideLabel, hint, error }: Common) {
   const id = useId()

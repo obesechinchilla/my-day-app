@@ -5,7 +5,7 @@ const LABELS = [['carbs', 'Carboidratos'], ['protein', 'Proteínas'], ['fat', 'G
 
 export function MacroList({ macros, label }: { macros: Macros; label: string }) {
   return (
-    <dl aria-label={label} className="grid grid-cols-3 gap-2">
+    <dl aria-label={label} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2">
       {LABELS.map(([key, name]) => (
         <div key={key} className="min-w-0">
           <dt className="text-xs font-medium">{name}</dt>

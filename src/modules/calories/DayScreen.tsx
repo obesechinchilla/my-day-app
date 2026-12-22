@@ -49,8 +49,8 @@ export function DayScreen({ asked }: { asked?: string }) {
       </PageHeader>
       <Tabs current="day" />
       <DaySwitcher day={day} today={today} max={today} onChange={goTo} />
-      <div className="grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
-        <div className="grid min-w-0 gap-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           <DayTotal meals={meals} />
           <Button icon={PlusIcon} onClick={() => setSheet({ day })}>
             Registrar refeição
@@ -68,11 +68,11 @@ export function DayScreen({ asked }: { asked?: string }) {
               <li key={meal.id}>
                 <button
                   type="button"
-                  className="bg-surface flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left"
+                  className="bg-surface flex min-h-14 w-full flex-wrap items-center gap-x-3 rounded-2xl px-4 py-2 text-left"
                   onClick={() => setSheet({ day, meal })}
                 >
                   <span className="text-muted shrink-0 text-sm tabular-nums">{meal.time}</span>{' '}
-                  <span className="min-w-0 flex-1 font-medium break-words">
+                  <span className="min-w-0 grow basis-24 font-medium break-words">
                     {meal.name}{' '}
                     {meal.weight && <span className="text-muted text-sm font-normal">{formatNumber(meal.weight.grams)} g</span>}
                   </span>{' '}
@@ -167,7 +167,7 @@ function RepeatMeals({ day }: { day: Day }) {
         <RepeatIcon size={20} />
         Repetir
       </h2>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
         {buttons.map((meal) => (
           <li key={mealKey(meal)} className="min-w-0">
             <button
