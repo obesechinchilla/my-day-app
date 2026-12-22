@@ -48,3 +48,15 @@ it('matches only whole route segments', () => {
   expect(matchRoute('/notas', '/notas')).toEqual([])
   expect(matchRoute('/notasx', '/notas')).toBeNull()
 })
+
+it('an undo from a closed screen reaches the one opened after it, with its later edits', () => {
+  const open = () => renderHook(() => useDraft('t', ['a', 'b']))
+  const first = open()
+  act(() => first.result.current[1](['a']))
+  const undo = () => first.result.current[1]((now) => [...now, 'b'])
+  first.unmount()
+  const second = open()
+  act(() => second.result.current[1](['a', 'c']))
+  act(undo)
+  expect(second.result.current[0]).toEqual(['a', 'c', 'b'])
+})

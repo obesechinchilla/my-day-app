@@ -25,11 +25,6 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [sheet, setSheet] = useState<{ ingredient?: RecipeIngredient } | null>(null)
   const saving = useRef(false)
   const form = useRef<HTMLFormElement>(null)
-  /** For the undo button, which runs after later edits. */
-  const latest = useRef(draft)
-  useEffect(() => {
-    latest.current = draft
-  })
   // The save button is far below the fields: without this, the errors would be out of sight.
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus()
@@ -79,7 +74,8 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
     change({ ingredients: draft.ingredients.filter((i) => i.id !== ingredient.id) })
     setSheet(null)
     showToast('Ingrediente tirado', {
-      undo: () => setDraft({ ...latest.current, ingredients: latest.current.ingredients.toSpliced(index, 0, ingredient) }),
+      undo: () =>
+        setDraft((now) => (now.ingredients.some((i) => i.id === ingredient.id) ? now : { ...now, ingredients: now.ingredients.toSpliced(index, 0, ingredient) })),
     })
   }
 

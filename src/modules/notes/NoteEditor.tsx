@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Note } from '@/shared/db'
 import { Link, navigate } from '@/shared/lib/router'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -27,23 +27,41 @@ export function NoteEditor({ id }: { id: string }) {
 
 /**
  * Writes to the database on every change: nothing waits in a timer, so closing the app loses nothing
- * and there is no second copy that could overwrite newer data.
+ * and only what was typed here is sent, so a note open in two places keeps both changes.
  */
 function Editor({ note }: { note: Note }) {
   const today = useToday()
-  // What is on screen comes from here, not from `note`, so saving never moves the cursor.
-  const [fields, setFields] = useState({ title: note.title, body: note.body, tags: note.tags })
+  // A field typed in is shown from here, not from `note`, so saving never moves the cursor.
+  const [typed, setTyped] = useState<NoteChanges>({})
+  const fields = { title: note.title, body: note.body, tags: note.tags, ...typed }
+  /** Goes along with the next save. */
+  const unsaved = useRef<NoteChanges>({})
   const [status, setStatus] = useState<'untouched' | 'saved' | 'failed'>('untouched')
 
   function change(changes: NoteChanges) {
-    const next = { ...fields, ...changes }
-    setFields(next)
-    // Sends every field, so a save that failed is recovered by the next one.
-    updateNote(note.id, next).then(
-      () => setStatus('saved'),
-      () => setStatus('failed'),
+    setTyped({ ...typed, ...changes })
+    const sent = { ...unsaved.current, ...changes }
+    updateNote(note.id, sent).then(
+      () => {
+        // Only what went along: another field may have failed meanwhile.
+        for (const field of Object.keys(sent) as (keyof NoteChanges)[]) delete unsaved.current[field]
+        setStatus('saved')
+      },
+      () => {
+        unsaved.current = { ...unsaved.current, ...sent }
+        setStatus('failed')
+      },
     )
   }
+
+  // Coming back to the app shows what was saved meanwhile in another window, before more is typed over it.
+  useEffect(() => {
+    const forget = () => {
+      if (document.visibilityState === 'hidden' && !Object.keys(unsaved.current).length) setTyped({})
+    }
+    document.addEventListener('visibilitychange', forget)
+    return () => document.removeEventListener('visibilitychange', forget)
+  }, [])
 
   async function remove() {
     navigate('/notas', { replace: true })

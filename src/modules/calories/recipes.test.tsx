@@ -7,7 +7,7 @@ import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
 import { addMeal, deleteMeal, kcalByWeight, listMeals } from './data'
 import {
-  blankRecipe, deleteRecipe, draftPortion, eatFromBatch, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, repeatMeal, saveRecipe, searchRecipes, toRecipeDraft,
+  blankRecipe, deleteRecipe, draftPortion, eatFromBatch, eatFromRecipe, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, repeatMeal, saveRecipe, searchRecipes, toRecipeDraft,
 } from './recipes'
 import { Screen } from './Screen'
 import { addRecipesToShopping, addShoppingItem, addToShopping, clearChecked, deleteShoppingItem, formatGrams, listShopping, setChecked } from './shopping'
@@ -341,4 +341,14 @@ it('adds the recipes of the week once on a double tap', async () => {
 it('repeats a meal without a batch as a plain one', async () => {
   await addMeal(DAY, { name: 'Pão', kcal: 200, time: '08:00' })
   expect(await repeatMeal((await listMeals(DAY))[0]!, DAY)).toMatchObject({ left: null })
+})
+
+it('says what was really eaten when the recipe changed after the portions were prepared', async () => {
+  const old = await recipe()
+  await prepareBatch(old, 4)
+  const changed = await recipe({ id: old.id, name: 'Frango novo', servings: '5' })
+  const eaten = await eatFromRecipe(changed, DAY)
+  const [meal] = await listMeals(DAY)
+  expect(eaten).toMatchObject({ name: 'Frango com arroz', kcal: meal!.kcal, left: 3 })
+  expect(meal!.name).toBe('Frango com arroz')
 })

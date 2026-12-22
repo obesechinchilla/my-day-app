@@ -3,6 +3,7 @@ import { db, type SessionSet, type WorkoutSession } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
 import {
   addSet,
+  countDone,
   deletePlan,
   deleteSession,
   finishWorkout,
@@ -310,4 +311,15 @@ it('offers one undo for a second tap on delete', async () => {
     expect(await remove()).not.toBeNull()
     expect(await remove()).toBeNull()
   }
+})
+
+it('repeats an exercise done without load, and counts a set added to a finished workout', async () => {
+  await savePlan({ id: 'B', name: 'Treino B', exercises: [{ id: 'bar', name: 'Barra fixa', sets: '1', reps: '8', load: '15' }] })
+  const { session } = (await startWorkout('B'))!
+  expect(session.exercises[0]!.sets[0]!.load).toBe(15)
+  await updateSet(session.id, 'bar', 0, { load: null, done: true })
+  await finishWorkout(session.id)
+  await addSet(session.id, 'bar')
+  expect(countDone((await getSession(session.id))!)).toBe(2)
+  expect((await startWorkout('B'))!.session.exercises[0]!.sets).toEqual([{ reps: 8, load: null, done: false }])
 })

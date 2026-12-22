@@ -13,7 +13,7 @@ export function onDay(day: Day, reference: Day = today()): string {
 export const registered = (word: string, day: Day): string => (day === today() ? word : `${word} ${onDay(day)}`)
 
 /** Says that a meal was saved and offers undo. `left` is what remains of its batch; null without one. */
-export function showMealSaved(name: string, day: Day, { mealId, left }: { mealId: string; left: number | null }) {
+export function showMealSaved(day: Day, { mealId, name, left }: { mealId: string; name: string; left: number | null }) {
   const rest = left === null ? '' : left === 0 ? '. Era a última porção' : `. ${left === 1 ? 'Resta' : 'Restam'} ${left}`
   showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId) })
 }

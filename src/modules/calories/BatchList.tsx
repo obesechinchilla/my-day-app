@@ -11,7 +11,7 @@ import { eatFromBatch, finishBatch, openBatches, type OpenBatch } from './recipe
 async function eat(batch: OpenBatch, day: Day) {
   if (isRepeatTap(`calories.eat:${batch.id}`)) return
   const eaten = await eatFromBatch(batch.id, day)
-  if (eaten) showMealSaved(batch.name, day, eaten)
+  if (eaten) showMealSaved(day, eaten)
 }
 
 async function close(batch: OpenBatch) {

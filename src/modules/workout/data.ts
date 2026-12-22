@@ -241,9 +241,11 @@ export function buildSession(plan: WorkoutPlan, previous: Map<string, SessionSet
     finishedAt: null,
     exercises: plan.exercises.map((e) => {
       const last = previous.get(e.id) ?? []
+      // One blank load among others was forgotten; all blank means it was done without load.
+      const planLoad = last.length && last.every((s) => s.load === null) ? null : e.load
       const sets = Array.from({ length: e.sets }, (_, i) => {
         const used = last[i] ?? last.at(-1)
-        return { reps: used?.reps ?? e.reps, load: used?.load ?? e.load, done: false }
+        return { reps: used?.reps ?? e.reps, load: used?.load ?? planLoad, done: false }
       })
       return { exerciseId: e.id, name: e.name, sets }
     }),
@@ -308,8 +310,9 @@ export async function updateSet(
 
 /** The new set repeats the values of the last one. */
 export const addSet = (sessionId: string, exerciseId: string) =>
-  changeSets(sessionId, exerciseId, (sets) => {
-    sets.push({ reps: null, load: null, ...sets.at(-1), done: false })
+  changeSets(sessionId, exerciseId, (sets, session) => {
+    // In a finished workout, a set is only added because it was done.
+    sets.push({ reps: null, load: null, ...sets.at(-1), done: session.finishedAt !== null })
   })
 
 /** Keeps at least one set. Returns the undo, or false when refused for the same reason as in `updateSet`. */

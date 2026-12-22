@@ -19,7 +19,10 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
 
   async function eat() {
     if (isRepeatTap(`calories.eat-recipe:${recipe.id}`)) return
-    showMealSaved(recipe.name, today, await eatFromRecipe(recipe, today))
+    const eaten = await eatFromRecipe(recipe, today)
+    // Prepared before the recipe was changed: not the calories on this screen.
+    const isOlder = eaten.kcal !== kcalByWeight(portionOf(recipe))
+    showMealSaved(today, isOlder ? { ...eaten, name: `${eaten.name}, ${formatNumber(eaten.kcal)} kcal, da marmita pronta` } : eaten)
   }
 
   async function shop() {

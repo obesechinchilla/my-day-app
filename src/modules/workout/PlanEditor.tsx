@@ -39,11 +39,6 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   const known = useLiveQuery(listKnownExercises) ?? []
   const form = useRef<HTMLFormElement>(null)
   const saving = useRef(false)
-  /** For undo buttons, which run after later edits. */
-  const latest = useRef(draft)
-  useEffect(() => {
-    latest.current = draft
-  })
 
   useEffect(() => {
     if (errors) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -69,11 +64,8 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   function remove(exercise: ExerciseDraft, index: number) {
     setExercises(draft.exercises.filter((e) => e.id !== exercise.id))
     showToast('Exercício removido', {
-      undo: () => {
-        const { exercises } = latest.current
-        if (exercises.some((e) => e.id === exercise.id)) return
-        setDraft({ ...latest.current, exercises: exercises.toSpliced(index, 0, exercise) })
-      },
+      undo: () =>
+        setDraft((now) => (now.exercises.some((e) => e.id === exercise.id) ? now : { ...now, exercises: now.exercises.toSpliced(index, 0, exercise) })),
     })
   }
 

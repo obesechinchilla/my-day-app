@@ -4,7 +4,7 @@ import { nowIso, today, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { decimalText, formatNumber, normalize, parseDecimal } from '@/shared/lib/text'
 import { CREATE_RECIPE, PREPARE_BATCH } from './actions'
-import { addMeal, MAX_GRAMS, MAX_KCAL_PER_100G, parseGrams, sumFoods } from './data'
+import { addMeal, kcalByWeight, MAX_GRAMS, MAX_KCAL_PER_100G, parseGrams, sumFoods } from './data'
 
 export const MAX_RECIPE_GRAMS = 20_000
 export const MAX_SERVINGS = 50
@@ -202,6 +202,9 @@ export async function finishBatch(id: string): Promise<(() => Promise<void>) | n
 /** A meal just registered; `left` is what remains of its batch, null when it came from none. */
 export interface Eaten {
   mealId: string
+  /** As saved: a batch keeps the name and the calories from when it was prepared. */
+  name: string
+  kcal: number
   left: number | null
 }
 
@@ -219,7 +222,7 @@ export function eatFromBatch(batchId: string, day: Day): Promise<Eaten | null> {
     const batch = await openBatch(batchId)
     if (!batch) return null
     const mealId = await addMeal(day, { name: batch.name, kcal: 0, weight: batch.portion, time: '', batchId })
-    return { mealId, left: batch.left - 1 }
+    return { mealId, name: batch.name, kcal: kcalByWeight(batch.portion), left: batch.left - 1 }
   })
 }
 
@@ -228,7 +231,9 @@ export function eatFromRecipe(recipe: Recipe, day: Day): Promise<Eaten> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
     const batch = (await openBatches()).find((b) => b.recipeId === recipe.id)
     const eaten = batch && (await eatFromBatch(batch.id, day))
-    return eaten ?? { mealId: await addMeal(day, { name: recipe.name, kcal: 0, weight: portionOf(recipe), time: '' }), left: null }
+    if (eaten) return eaten
+    const weight = portionOf(recipe)
+    return { mealId: await addMeal(day, { name: recipe.name, kcal: 0, weight, time: '' }), name: recipe.name, kcal: kcalByWeight(weight), left: null }
   })
 }
 
@@ -243,6 +248,6 @@ export function repeatMeal(meal: Meal, day: Day): Promise<Eaten> {
       if (eaten) return eaten
     }
     const mealId = await addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time: '', batchId: batch?.id })
-    return { mealId, left: batch && batch.left - 1 }
+    return { mealId, name: meal.name, kcal: meal.kcal, left: batch && batch.left - 1 }
   })
 }

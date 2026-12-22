@@ -158,7 +158,7 @@ function RepeatMeals({ day }: { day: Day }) {
 
   async function repeat(meal: Meal) {
     if (isRepeatTap(`calories.repeat:${mealKey(meal)}`)) return
-    showMealSaved(meal.name, day, await repeatMeal(meal, day))
+    showMealSaved(day, await repeatMeal(meal, day))
   }
 
   return (

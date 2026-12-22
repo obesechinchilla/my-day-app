@@ -89,7 +89,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
       const added = meal ? null : await addMeal(day, input)
       finish()
       // The new row may be out of sight, and after some meals there is no XP to show that it was saved.
-      if (added) showMealSaved(draft.name.trim() || 'Refeição', day, { mealId: added, left: null })
+      if (added) showMealSaved(day, { mealId: added, name: draft.name.trim() || 'Refeição', left: null })
       if (moved) showToast(`Refeição passada para ${formatDay(moved, today).toLowerCase()}`)
     } finally {
       saving.current = false
