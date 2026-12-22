@@ -81,7 +81,7 @@ it('deletes a task with its XP and restores both as they were', async () => {
   await setTaskDone(id, true)
   const before = [await db.tasks.toArray(), await listEvents()]
   vi.setSystemTime(new Date(2026, 11, 22, 9))
-  const undo = await deleteTask(id)
+  const undo = (await deleteTask(id))!
   expect([await db.tasks.toArray(), await listEvents()]).toEqual([[], []])
   await undo()
   expect([await db.tasks.toArray(), await listEvents()]).toEqual(before)
@@ -98,4 +98,10 @@ it('undoing a reopened task keeps the day of its XP', async () => {
   await undo!()
   expect(await listEvents()).toEqual(events)
   expect(await listTasks(DAY)).toEqual(tasks)
+})
+
+it('offers one undo for a second tap on delete', async () => {
+  const { id } = await addTask({ title: 'Uma vez', time: '', day: '2026-01-10' })
+  expect(await deleteTask(id)).not.toBeNull()
+  expect(await deleteTask(id)).toBeNull()
 })

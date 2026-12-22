@@ -51,3 +51,6 @@ export async function restoreEvents(events: XpEvent[]): Promise<void> {
 }
 
 export const listEvents = () => db.xpEvents.toArray()
+
+/** Day of the first event still counted, or null before any. */
+export const firstEventDay = async () => (await db.xpEvents.orderBy('day').first())?.day ?? null

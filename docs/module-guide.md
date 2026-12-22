@@ -8,7 +8,7 @@ Leia junto com `CLAUDE.md`. O contrato está em `src/shared/module.ts`; o resto 
 src/modules/<modulo>/
   index.ts          objeto AppModule (única coisa que app/ importa)
   actions.ts        ações que dão XP
-  data.ts           único arquivo que acessa o banco
+  data.ts           acessa o banco (se crescer, um arquivo `.ts` por assunto)
   data.test.ts      regras e dados
   Screen.tsx        tela; `path` traz os segmentos depois da rota
   TodaySummary.tsx  conteúdo do cartão em "Hoje"
@@ -17,7 +17,7 @@ src/modules/<modulo>/
 
 ## Dados
 
-- Só `data.ts` importa `db` de `@/shared/db` (o lint verifica). Componentes podem importar os tipos com `import type`.
+- Só os arquivos de dados (`data.ts` e os `.ts` por assunto) importam `db` de `@/shared/db`; o lint barra em `.tsx`. Componentes podem importar os tipos com `import type`.
 - Leia com `useLiveQuery(() => fn(arg), arg)`: atualiza sozinho quando a tabela muda e devolve `undefined` enquanto carrega. O segundo argumento é uma string com tudo de que a consulta depende.
 - Ids com `newId()`, instantes com `nowIso()`, dias com `today()` ou `useToday()`. Contas de dia só com `addDays`.
 - Quem grava valida e normaliza (`trim`, números finitos). O formato das linhas está em `shared/db/tables.ts`.

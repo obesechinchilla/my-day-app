@@ -3,11 +3,11 @@ import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { TONES } from '@/shared/ui'
-import { countDone, countSets, listSessions } from './data'
+import { countDone, countSets, listLatestSessions } from './data'
 
 export function TodaySummary() {
   const today = useToday()
-  const sessions = useLiveQuery(listSessions)
+  const sessions = useLiveQuery(listLatestSessions)
   if (!sessions) return null
 
   const active = sessions.find((s) => s.finishedAt === null)

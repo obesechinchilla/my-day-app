@@ -1,5 +1,5 @@
 import { getSetting, LAST_BACKUP_KEY, setSetting } from '@/shared/db'
-import { useProgress } from '@/shared/gamification'
+import { firstEventDay } from '@/shared/gamification'
 import { addDays, toDay, type Day } from '@/shared/lib/dates'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
@@ -13,14 +13,13 @@ const SNOOZE_DAYS = 7
 /** On "Hoje", only when a copy is due. It never blocks anything and can wait. */
 export function BackupReminder() {
   const today = useToday()
-  const history = useProgress()
   const settings = useLiveQuery(async () => ({
     last: await getSetting<string | null>(LAST_BACKUP_KEY, null),
     snoozedUntil: await getSetting<Day | null>(SNOOZE_KEY, null),
+    firstUse: await firstEventDay(),
   }))
-  if (!history || !settings) return null
-  const firstUse = history.events.reduce<Day | null>((first, e) => (first === null || e.day < first ? e.day : first), null)
-  const due = backupDueDay(settings.last && toDay(new Date(settings.last)), firstUse)
+  if (!settings) return null
+  const due = backupDueDay(settings.last && toDay(new Date(settings.last)), settings.firstUse)
   if (!due || due > today || (settings.snoozedUntil && settings.snoozedUntil > today)) return null
 
   return (

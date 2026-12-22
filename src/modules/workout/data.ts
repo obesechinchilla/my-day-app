@@ -171,12 +171,13 @@ export async function savePlan(draft: PlanDraft): Promise<PlanErrors | null> {
 export const listPlans = () => db.workoutPlans.orderBy('createdAt').toArray()
 export const getPlan = async (id: string) => (await db.workoutPlans.get(id)) ?? null
 
-/** Past workouts stay. Returns the undo. */
-export async function deletePlan(id: string): Promise<() => Promise<void>> {
+/** Past workouts stay. Returns the undo, or null when it was already gone. */
+export async function deletePlan(id: string): Promise<(() => Promise<void>) | null> {
   const plan = await getPlan(id)
+  if (!plan) return null
   await db.workoutPlans.delete(id)
   return async () => {
-    if (plan) await db.workoutPlans.put(plan)
+    await db.workoutPlans.put(plan)
   }
 }
 
@@ -184,6 +185,8 @@ export async function deletePlan(id: string): Promise<() => Promise<void>> {
 
 /** Newest first, including the one in progress. */
 export const listSessions = () => db.workoutSessions.orderBy('startedAt').reverse().toArray()
+/** For a glance: the one in progress, if any, is always among the newest. */
+export const listLatestSessions = () => db.workoutSessions.orderBy('startedAt').reverse().limit(10).toArray()
 export const getSession = async (id: string) => (await db.workoutSessions.get(id)) ?? null
 const findActive = () => db.workoutSessions.filter((s) => s.finishedAt === null).first()
 
@@ -363,15 +366,15 @@ export async function reopenWorkout(id: string): Promise<boolean> {
   })
 }
 
-/** Discards or deletes a workout. The undo returns false when another workout is under way. */
-export async function deleteSession(id: string): Promise<() => Promise<boolean>> {
+/** Discards or deletes a workout. Null when already gone; the undo returns false when another workout is under way. */
+export async function deleteSession(id: string): Promise<(() => Promise<boolean>) | null> {
   return db.transaction('rw', db.workoutSessions, db.xpEvents, async () => {
     const session = await getSession(id)
+    if (!session) return null
     const events = await removeRecordEvents(id)
     await db.workoutSessions.delete(id)
     return () =>
       db.transaction('rw', db.workoutSessions, db.xpEvents, async () => {
-        if (!session) return false
         if (session.finishedAt === null && !(await makeRoomFor(id))) return false
         await db.workoutSessions.put(session)
         await restoreEvents(events)

@@ -110,7 +110,7 @@ it('deletes only one day, with its XP, and restores everything', async () => {
   const { id } = await repeating(EVERY_DAY, 2)
   await setTaskDone(id(0), true)
   const before = await snapshot()
-  const undo = await deleteTask(id(0))
+  const undo = (await deleteTask(id(0)))!
   await createOccurrences(TODAY)
   expect(await titles(TODAY)).toEqual([])
   expect(await titles(day(1))).toEqual(['Ler'])

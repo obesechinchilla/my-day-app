@@ -99,17 +99,18 @@ export function hasTwinOn(id: string, day: Day): Promise<boolean> {
 }
 
 /** Returns a function that restores the task and its XP. A repeating task is deleted only on its day. */
-export function deleteTask(id: string): Promise<() => Promise<void>> {
+export function deleteTask(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.tasks, db.taskRepeats, db.xpEvents, async () => {
     const task = await db.tasks.get(id)
+    if (!task) return null
     const events = await removeRecordEvents(id)
     await db.tasks.delete(id)
-    const repeatId = task?.repeatId
-    const skipped = task && originDay(task)
+    const { repeatId } = task
+    const skipped = originDay(task)
     if (repeatId && skipped) await setSkipped(repeatId, (days) => [...days, skipped])
     return () =>
       db.transaction('rw', db.tasks, db.taskRepeats, db.xpEvents, async () => {
-        if (task) await db.tasks.put(task)
+        await db.tasks.put(task)
         if (repeatId && skipped) await setSkipped(repeatId, (days) => days.filter((d) => d !== skipped))
         await restoreEvents(events)
       })

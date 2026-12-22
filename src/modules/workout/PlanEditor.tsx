@@ -105,6 +105,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   async function removePlan(id: string) {
     navigate('/academia', { replace: true })
     const undo = await deletePlan(id)
+    if (!undo) return
     clearDraft(initial)
     clearToasts()
     showToast('Ficha excluída', { undo })

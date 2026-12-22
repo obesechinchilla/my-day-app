@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { Task, TaskRepeat } from '@/shared/db'
 import type { Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
-import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
+import { Button, RepeatIcon, Sheet, showFailedSave, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { deleteTask, startRepeating, stopRepeat, updateFromTask, updateTask, type TaskFields } from './data'
 import { movedText } from './movedText'
 import { repeatText, sameDays } from './repeats'
@@ -27,7 +27,6 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`planner.edit.${task.id}`, {})
   const [error, setError] = useState<string | null>(null)
   const [weekdaysError, setWeekdaysError] = useState(false)
-  const [failed, setFailed] = useState(false)
   const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time }
   const weekdays = draft.weekdays ?? repeat?.weekdays ?? []
   const next = Boolean(repeat && draft.next)
@@ -44,12 +43,11 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   async function once(action: () => Promise<void>) {
     if (busy.current) return
     busy.current = true
-    setFailed(false)
     try {
       await action()
     } catch {
       busy.current = false
-      setFailed(true)
+      showFailedSave()
     }
   }
 
@@ -77,7 +75,7 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
     once(async () => {
       const undo = await deleteTask(task.id)
       finish()
-      showToast(repeat ? 'Tarefa excluída só neste dia' : 'Tarefa excluída', { undo })
+      if (undo) showToast(repeat ? 'Tarefa excluída só neste dia' : 'Tarefa excluída', { undo })
     })
 
   const stop = (repeatId: string) =>
@@ -175,11 +173,6 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
           </div>
         )}
 
-        {failed && (
-          <p role="alert" className="text-danger text-sm">
-            Não deu certo agora. Tente de novo.
-          </p>
-        )}
         <div className="flex flex-wrap gap-3">
           <Button variant="danger" icon={TrashIcon} onClick={remove}>
             Excluir

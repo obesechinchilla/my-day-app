@@ -169,7 +169,7 @@ it('brings a workout back over an untouched one, never over one under way', asyn
   await savePlan(draft())
   const first = await start()
   await updateSet(first.id, 'bench', 0, { done: true })
-  const undo = await deleteSession(first.id)
+  const undo = (await deleteSession(first.id))!
 
   const second = await start()
   await updateSet(second.id, 'bench', 0, { done: true })
@@ -188,7 +188,7 @@ it('deletes a finished workout and restores it with its XP', async () => {
   await finishWorkout(id)
   const [session, events] = [await getSession(id), await listEvents()]
 
-  const undo = await deleteSession(id)
+  const undo = (await deleteSession(id))!
   expect([await getSession(id), await listEvents()]).toEqual([null, []])
   expect(await undo()).toBe(true)
   expect([await getSession(id), await listEvents()]).toEqual([session, events])
@@ -198,7 +198,7 @@ it('keeps the history when the plan is deleted, and restores the plan', async ()
   await savePlan(draft())
   const plan = await getPlan('A')
   await addPast('s', '2026-01-01', [set(10, 40)])
-  const undo = await deletePlan('A')
+  const undo = (await deletePlan('A'))!
   expect(await getPlan('A')).toBeNull()
   expect(await startWorkout('A')).toBeNull()
   expect(await getSession('s')).toMatchObject({ planName: 'Treino A' })
@@ -301,4 +301,13 @@ it('does not give the loads of an exercise to the one that took its place', asyn
   // A spelling corrected by hand and a more complete name are the same exercise.
   expect(await idAfter('Leg pres')).toBe('bench')
   expect(await idAfter('Leg press', true)).toBe('bench')
+})
+
+it('offers one undo for a second tap on delete', async () => {
+  await savePlan({ id: 'A', name: 'Treino A', exercises: [{ id: 'e', name: 'Supino', sets: '1', reps: '10', load: '' }] })
+  const { session } = (await startWorkout('A'))!
+  for (const remove of [() => deleteSession(session.id), () => deletePlan('A')]) {
+    expect(await remove()).not.toBeNull()
+    expect(await remove()).toBeNull()
+  }
 })
