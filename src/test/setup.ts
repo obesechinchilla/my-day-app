@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 import { db } from '@/shared/db'
+import { forgetTaps } from '@/shared/lib/tapGuard'
 import { clearToasts } from '@/shared/ui'
 
 // jsdom has no <dialog> behaviour.
@@ -23,4 +24,5 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   clearToasts()
+  forgetTaps()
 })

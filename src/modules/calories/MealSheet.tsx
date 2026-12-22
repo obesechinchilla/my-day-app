@@ -236,7 +236,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
           />
         </div>
         {meal && (
-          <TextField label="Dia" type="date" max={today} value={draft.day} onChange={(e) => setDraft({ ...draft, day: e.target.value })} />
+          <TextField label="Dia" type="date" required max={today} value={draft.day} onChange={(e) => setDraft({ ...draft, day: e.target.value })} />
         )}
         {draft.byWeight && macros && <MacroList macros={macros} label="Macros calculados" />}
         <Button type="submit">Salvar</Button>

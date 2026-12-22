@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { db } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
+import { isPlaceKept } from '@/shared/lib/keepPlace'
 import { matchRoute, navigate, usePath } from '@/shared/lib/router'
 import { clearToasts, ToastHost } from '@/shared/ui'
 import { finishWorkout, listPlans, listSessions, savePlan, startWorkout, updateSet } from './data'
@@ -220,4 +221,24 @@ it('takes a new load on to the next sets once the set is done', async () => {
   expect(loads()).toEqual(['42,5', '40', '40', '60'])
   await user.click(screen.getByRole('button', { name: 'Feita, série 1 de Supino' }))
   await waitFor(() => expect(loads()).toEqual(['42,5', '42,5', '42,5', '60']))
+  // Corrected after it was done: the wrong load does not stay behind.
+  await user.type(screen.getByLabelText('Carga em kg, série 1 de Supino'), '45')
+  await user.tab()
+  await waitFor(() => expect(loads()).toEqual(['45', '45', '45', '60']))
+})
+
+it('still takes the load on after leaving the workout, and forgets the place once finished', async () => {
+  await savePlan(plan)
+  const { session } = (await startWorkout('A'))!
+  const path = `/academia/treino/${session.id}`
+  const user = open(path)
+  await user.type(await screen.findByLabelText('Carga em kg, série 1 de Supino'), '42,5')
+  act(() => navigate('/academia'))
+  await user.click(await screen.findByRole('link', { name: /Continuar/ }))
+  await user.click(await screen.findByRole('button', { name: 'Feita, série 1 de Supino' }))
+  await waitFor(async () => expect((await listSessions())[0]!.exercises[0]!.sets.map((s) => s.load)).toEqual([42.5, 42.5]))
+  expect(isPlaceKept(path)).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Concluir treino' }))
+  await waitFor(() => expect(window.location.hash).toBe('#/academia'))
+  expect(isPlaceKept(path)).toBe(false)
 })

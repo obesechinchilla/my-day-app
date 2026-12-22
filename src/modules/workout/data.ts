@@ -280,7 +280,7 @@ const isLastDone = (session: WorkoutSession, set: SessionSet) =>
 
 /**
  * False when refused: it would leave a finished workout with nothing done.
- * With `loadBefore`, the load of a set just done goes on to the next ones that still have the old load.
+ * With `loadBefore`, the load of a done set goes on to the next ones that still have the old load.
  */
 export async function updateSet(
   sessionId: string,
@@ -297,7 +297,7 @@ export async function updateSet(
     refused = patch.done === false && isLastDone(session, set)
     if (refused) return
     Object.assign(set, patch)
-    if (!patch.done || loadBefore === undefined) return
+    if (!set.done || loadBefore === undefined) return
     for (const next of sets.slice(index + 1)) if (!next.done && next.load === loadBefore) next.load = set.load
   })
   return !refused

@@ -55,10 +55,10 @@ function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; lat
   )
 }
 
-/** On another screen, two messages would cover it: only the last one goes along, plus any shown with it. */
+/** On another screen, two undos would cover it: only the last one goes along, plus any shown with it. */
 function dropEarlier() {
   const toasts = store.get()
-  const newest = toasts.at(-1)?.at ?? 0
+  const newest = toasts.findLast((t) => t.undo)?.at ?? 0
   if (toasts.some((t) => newest - t.at > 1000)) store.set(toasts.filter((t) => newest - t.at <= 1000))
 }
 

@@ -55,3 +55,12 @@ it('takes only the last message to another screen, with any shown together', () 
   expect(screen.getByText('B')).toBeInTheDocument()
   expect(screen.getByText('C')).toBeInTheDocument()
 })
+
+it('does not lose the undo when a plain message comes before the change of screen', () => {
+  render(<ToastHost />)
+  act(() => showToast('Item excluído', { undo: () => {} }))
+  wait(2000)
+  act(() => showToast('Pão já está na lista'))
+  act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+  expect(screen.getByText('Item excluído')).toBeInTheDocument()
+})

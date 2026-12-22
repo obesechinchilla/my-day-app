@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SessionExercise, SessionSet, WorkoutSession } from '@/shared/db'
 import { formatDay } from '@/shared/lib/dates'
 import { keepPlace } from '@/shared/lib/keepPlace'
@@ -72,6 +72,8 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
       showToast('Marque pelo menos uma série para concluir')
       return
     }
+    // The screen changes before this one learns that the workout is over.
+    keepPlace(`/academia/treino/${session.id}`, false)
     const [done, total] = [countDone(session), countSets(session)]
     // Sets that were typed but not marked don't count: say it while it is easy to undo.
     const text = done < total ? `Treino concluído, ${done} de ${plural(total, 'série marcada', 'séries marcadas')}` : 'Treino concluído'
@@ -121,6 +123,9 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   )
 }
 
+/** Load of each set before it was changed, until it goes on to the next sets. Outside the screen: people come and go during a workout. */
+const loadsBefore = new Map<string, number | null>()
+
 interface ExerciseCardProps {
   sessionId: string
   exercise: SessionExercise
@@ -132,8 +137,6 @@ const ROW = 'grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)_56px] items-center
 
 function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
-  /** Load of each set before it was changed here, until the set is done. */
-  const loadsBefore = useRef(new Map<number, number | null>())
 
   async function removeSet() {
     const undo = await removeLastSet(sessionId, exerciseId)
@@ -143,11 +146,19 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
 
   async function change(index: number, patch: Partial<SessionSet>) {
     if (patch.done !== undefined) onMarked(`${exerciseId}:${index}`, patch.done)
-    const before = loadsBefore.current
-    if (patch.load !== undefined && !before.has(index)) before.set(index, sets[index]?.load ?? null)
-    const loadBefore = patch.done ? before.get(index) : undefined
-    if (patch.done) before.delete(index)
+    const key = `${sessionId}:${exerciseId}:${index}`
+    if (patch.load !== undefined && !loadsBefore.has(key)) loadsBefore.set(key, sets[index]?.load ?? null)
+    const loadBefore = patch.done ? loadsBefore.get(key) : undefined
     if (!(await updateSet(sessionId, exerciseId, index, patch, loadBefore))) showToast(KEEP_ONE_DONE)
+    if (patch.done) loadsBefore.delete(key)
+  }
+
+  /** The load of a set already done was typed or corrected. Only now, since half a number is saved too. */
+  async function carryLoad(index: number) {
+    const key = `${sessionId}:${exerciseId}:${index}`
+    if (!sets[index]?.done || !loadsBefore.has(key)) return
+    await updateSet(sessionId, exerciseId, index, {}, loadsBefore.get(key))
+    loadsBefore.delete(key)
   }
 
   return (
@@ -177,6 +188,7 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
             number={index + 1}
             exerciseName={name}
             onChange={(patch) => change(index, patch)}
+            onLoadLeft={() => void carryLoad(index)}
           />
         ))}
       </ol>
@@ -210,9 +222,10 @@ interface SetRowProps {
   number: number
   exerciseName: string
   onChange: (patch: Partial<SessionSet>) => Promise<void>
+  onLoadLeft: () => void
 }
 
-function SetRow({ set, number, exerciseName, onChange }: SetRowProps) {
+function SetRow({ set, number, exerciseName, onChange, onLoadLeft }: SetRowProps) {
   const description = `série ${number} de ${exerciseName}`
   return (
     <li className={ROW}>
@@ -225,6 +238,7 @@ function SetRow({ set, number, exerciseName, onChange }: SetRowProps) {
         value={set.load}
         parse={parseLoad}
         onChange={(load) => onChange({ load })}
+        onLeave={onLoadLeft}
       />
       <NumberField
         label={`Repetições, ${description}`}
@@ -254,10 +268,11 @@ interface NumberFieldProps {
   value: number | null
   parse: (text: string) => number | null | undefined
   onChange: (value: number | null) => Promise<void>
+  onLeave?: () => void
 }
 
 /** Shows the text as typed, saving each valid value, until the field is left and the value is saved. Then shows what is saved. */
-function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldProps) {
+function NumberField({ label, inputMode, value, parse, onChange, onLeave }: NumberFieldProps) {
   const [typed, setTyped] = useState<string | null>(null)
   const [isFocused, setIsFocused] = useState(false)
   /** The last save failed: what was typed is not in the workout, so it must not look like it is. */
@@ -277,6 +292,7 @@ function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldPr
       onBlur={() => {
         setIsFocused(false)
         if (parse(text) === undefined) setTyped(null)
+        onLeave?.()
       }}
       onChange={(e) => {
         setTyped(e.target.value)

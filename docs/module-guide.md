@@ -70,6 +70,9 @@ O armazenamento pode encher ou o celular pode fechar o banco. Uma gravação que
 - Formulários são `<form>` de verdade: Enter envia. Rascunho com `useDraft`, limpo depois de salvar.
 - Ao editar um registro com rascunho antigo, mostre `UnsavedEdits`: sem o aviso, a edição abandonada parece o valor salvo.
 - Botão que cria algo com um toque usa `isRepeatTap(ação)` contra o toque duplo. Não use onde tocar várias vezes é normal, como na água.
+- Em lista onde a linha marcada sai do lugar, use `isTapOnNextRow`: sem isso, o toque duplo marca também a de baixo.
+- Campo com `inputMode` numérico já seleciona o valor ao receber foco, então digitar substitui.
+- Tela que deve reabrir onde parou, vinda de qualquer lugar: `keepPlace(rota, true)`, e `false` quando deixar de valer.
 - Painel com `{open && <Sheet ...>}`; o campo que recebe foco leva `data-autofocus`.
 - Em `TodaySummary`, o cartão inteiro já é um link. Botões dentro dele precisam de `relative z-10`.
 - Textos curtos, em português do Brasil, sem culpa nem julgamento e sem travessão.
