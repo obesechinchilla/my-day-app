@@ -25,8 +25,9 @@ export function ShoppingScreen() {
     try {
       if (!(await addShoppingItem(name))) showToast(`${name.trim()} já está na lista`)
     } catch {
-      setName(name)
-      showToast('Não foi possível adicionar. Tente de novo.')
+      // The next item may already be in the field.
+      if (!field.current?.value) setName(name)
+      showToast(`Não foi possível adicionar ${name.trim()}. Tente de novo.`)
     }
   }
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { normalize } from '@/shared/lib/text'
-import { EXERCISES, findExercises } from './exercises'
+import { EXERCISES, findExercises, isSameExercise } from './exercises'
 
 it('has no repeated names', () => {
   expect(new Set(EXERCISES.map(normalize)).size).toBe(EXERCISES.length)
@@ -28,4 +28,11 @@ it('is empty without text or once the text is one of the names', () => {
   expect(findExercises('  ', ['Supino'])).toEqual([])
   expect(findExercises('supino ', ['Supino'])).toEqual([])
   expect(findExercises('puxada frontal', [])).toEqual([])
+})
+
+it('tells a better spelling from another exercise', () => {
+  const same = [['Leg press 45', 'Leg press 45°'], ['Supno reto', 'Supino reto com barra'], ['Supino', 'Supino reto com halteres'], ['Prancha', 'prancha']]
+  const other = [['Prancha', 'Prancha lateral'], ['Leg press 45°', 'Cadeira extensora'], ['Remada da casa', 'Agachamento livre com barra'], ['Rosca com barra', 'Agachamento livre com barra']]
+  for (const [a, b] of same) expect(isSameExercise(a!, b!), `${a} → ${b}`).toBe(true)
+  for (const [a, b] of other) expect(isSameExercise(a!, b!), `${a} → ${b}`).toBe(false)
 })

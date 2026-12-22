@@ -5,7 +5,7 @@ import { Link, navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { Button, CheckIcon, MinusIcon, PageHeader, PlusIcon, showToast, TextField, TrashIcon } from '@/shared/ui'
+import { Button, CheckIcon, MinusIcon, PageHeader, PlusIcon, showFailedSave, showToast, TextField, TrashIcon } from '@/shared/ui'
 import {
   addSet,
   countDone,
@@ -201,7 +201,7 @@ interface SetRowProps {
   set: SessionSet
   number: number
   exerciseName: string
-  onChange: (patch: Partial<SessionSet>) => void
+  onChange: (patch: Partial<SessionSet>) => Promise<void>
 }
 
 function SetRow({ set, number, exerciseName, onChange }: SetRowProps) {
@@ -245,14 +245,16 @@ interface NumberFieldProps {
   inputMode: 'decimal' | 'numeric'
   value: number | null
   parse: (text: string) => number | null | undefined
-  onChange: (value: number | null) => void
+  onChange: (value: number | null) => Promise<void>
 }
 
 /** Shows the text as typed, saving each valid value, until the field is left and the value is saved. Then shows what is saved. */
 function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldProps) {
   const [typed, setTyped] = useState<string | null>(null)
   const [isFocused, setIsFocused] = useState(false)
-  if (!isFocused && typed !== null && parse(typed) === value) setTyped(null)
+  /** The last save failed: what was typed is not in the workout, so it must not look like it is. */
+  const [hasFailed, setHasFailed] = useState(false)
+  if (!isFocused && typed !== null && (hasFailed || parse(typed) === value)) setTyped(null)
   const text = typed ?? toInput(value)
   return (
     <TextField
@@ -274,7 +276,12 @@ function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldPr
       onChange={(e) => {
         setTyped(e.target.value)
         const next = parse(e.target.value)
-        if (next !== undefined) onChange(next)
+        setHasFailed(false)
+        if (next === undefined) return
+        onChange(next).catch(() => {
+          setHasFailed(true)
+          showFailedSave()
+        })
       }}
     />
   )

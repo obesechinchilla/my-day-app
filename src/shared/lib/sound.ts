@@ -7,7 +7,7 @@ let context: AudioContext | null = null
 export function prepareSound(): void {
   try {
     context ??= new AudioContext()
-    void context.resume()
+    context.resume().catch(() => {})
   } catch {
     // No audio on this device: sounds are always optional.
   }

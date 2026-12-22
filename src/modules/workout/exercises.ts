@@ -143,3 +143,22 @@ export function findExercises(text: string, own: string[], limit = 5): string[] 
   const found = [...matching(own), ...matching(EXERCISES)]
   return seen.has(typed) ? [] : found.slice(0, limit).map(({ name }) => name)
 }
+
+const LISTED = new Set(EXERCISES.map(normalize))
+/** Words that many exercises share, so they say nothing about which one it is. */
+const EQUIPMENT = new Set(['barra', 'halteres', 'halter', 'maquina', 'polia', 'corda', 'para', 'casa'])
+const mainWords = (name: string) =>
+  normalize(name)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 3 && !EQUIPMENT.has(word))
+
+/**
+ * Whether a name chosen from the suggestions is only a better spelling of the old one ("Leg press 45", "Supno reto").
+ * Two different names of the list are always two exercises, even "Prancha" and "Prancha lateral".
+ */
+export function isSameExercise(before: string, after: string): boolean {
+  if (normalize(before) === normalize(after)) return true
+  if (LISTED.has(normalize(before)) && LISTED.has(normalize(after))) return false
+  // The start of the word forgives most typing mistakes. In doubt, the history stays.
+  return mainWords(before).some((a) => mainWords(after).some((b) => a.slice(0, 3) === b.slice(0, 3)))
+}

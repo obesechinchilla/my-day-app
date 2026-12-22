@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { db } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
 import { matchRoute, navigate, usePath } from '@/shared/lib/router'
 import { clearToasts, ToastHost } from '@/shared/ui'
@@ -188,4 +189,22 @@ it('shows the saved load when a removed set comes back in the middle', async () 
   await waitFor(async () => expect((await listSessions())[0]!.exercises[0]!.sets).toHaveLength(2))
   await user.click(screen.getByRole('button', { name: /^Desfazer/ }))
   await waitFor(() => expect(screen.getAllByLabelText(/^Carga/).map((e) => (e as HTMLInputElement).value)).toEqual(['40', '50', '40']))
+})
+
+it('goes back to the saved load when a change could not be saved', async () => {
+  await savePlan(plan)
+  const { session } = (await startWorkout('A'))!
+  const user = open(`/academia/treino/${session.id}`)
+  const load = await screen.findByLabelText('Carga em kg, série 1 de Supino')
+  const full = () => Promise.reject(new DOMException('', 'QuotaExceededError'))
+  const read = db.workoutSessions.where.bind(db.workoutSessions)
+  const where = vi
+    .spyOn(db.workoutSessions, 'where')
+    .mockImplementation(((index: string) => (index === 'id' ? { equals: () => ({ modify: full }) } : read(index))) as never)
+  await user.clear(load)
+  await user.type(load, '55')
+  await user.tab()
+  await waitFor(() => expect(load).toHaveValue('40'))
+  expect(screen.getByText(/Não foi possível salvar/)).toBeInTheDocument()
+  where.mockRestore()
 })

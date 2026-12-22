@@ -1,5 +1,6 @@
 export * from './Button'
 export * from './DaySwitcher'
+export { showFailedSave } from './failedSave'
 export * from './Field'
 export * from './icons'
 export * from './layout'

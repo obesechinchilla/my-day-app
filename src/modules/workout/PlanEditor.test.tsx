@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { db, type SessionSet } from '@/shared/db'
@@ -119,4 +119,20 @@ it.each(['Salvar ficha', 'Descartar alterações', 'Excluir ficha'])('drops the 
   await screen.findByText(/^(Ficha salva|Alterações descartadas|Ficha excluída)$/)
   expect(screen.queryByText('Exercício removido')).toBeNull()
   expect(localStorage.getItem('draft:workout-plan:A')).toBeNull()
+})
+
+it('starts another exercise clean when it takes the place of a saved one, even with a double tap', async () => {
+  await savePlan({ id: 'A', name: 'A', exercises: [{ id: 'a', name: 'Leg press 45°', sets: '3', reps: '12', load: '100' }] })
+  const user = userEvent.setup()
+  render(<PlanEditor plan={(await listPlans())[0]!} />)
+  const name = screen.getByLabelText('Exercício')
+  await user.clear(name)
+  await user.type(name, 'cadeira ext')
+  await user.click(await screen.findByRole('button', { name: 'Cadeira extensora' }))
+  expect(screen.getByLabelText('Carga (kg)')).toHaveValue('')
+  const save = screen.getByRole('button', { name: 'Salvar ficha' })
+  fireEvent.click(save)
+  fireEvent.click(save)
+  await waitFor(async () => expect((await listPlans())[0]!.exercises[0]!.name).toBe('Cadeira extensora'))
+  expect((await listPlans())[0]!.exercises[0]!.id).not.toBe('a')
 })

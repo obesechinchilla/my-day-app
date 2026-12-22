@@ -14,9 +14,14 @@ import {
   toDraft,
   type ExerciseDraft,
   type KnownExercise,
+  type PlanDraft,
   type PlanErrors,
 } from './data'
 import { ExerciseNameField } from './ExerciseNameField'
+import { isSameExercise } from './exercises'
+
+/** What the person can see, to tell whether anything changed. */
+const contentOf = (draft: PlanDraft) => JSON.stringify(draft, (key, value: unknown) => (key === 'picked' ? undefined : value))
 
 /** Creates a plan, or edits `plan`. What is typed is kept as a draft until saved or discarded. */
 export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
@@ -26,6 +31,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
   const [addedId, setAddedId] = useState<string>()
   const known = useLiveQuery(listKnownExercises) ?? []
   const form = useRef<HTMLFormElement>(null)
+  const saving = useRef(false)
   /** For undo buttons, which run after later edits. */
   const latest = useRef(draft)
   useEffect(() => {
@@ -36,7 +42,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
     if (errors) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [errors])
 
-  const isChanged = JSON.stringify(draft) !== JSON.stringify(initial)
+  const isChanged = contentOf(draft) !== contentOf(initial)
   const setExercises = (exercises: ExerciseDraft[]) => setDraft({ ...draft, exercises })
 
   function add() {
@@ -73,14 +79,20 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    const problems = await savePlan(draft)
-    setErrors(problems)
-    if (problems) return
-    clearDraft(initial)
-    // An earlier undo would write this plan back as a draft.
-    clearToasts()
-    showToast('Ficha salva')
-    navigate('/academia', { replace: true })
+    if (saving.current) return
+    saving.current = true
+    try {
+      const problems = await savePlan(draft)
+      setErrors(problems)
+      if (problems) return
+      clearDraft(initial)
+      // An earlier undo would write this plan back as a draft.
+      clearToasts()
+      showToast('Ficha salva')
+      navigate('/academia', { replace: true })
+    } finally {
+      saving.current = false
+    }
   }
 
   async function removePlan(id: string) {
@@ -114,6 +126,7 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
             <ExerciseFields
               key={exercise.id}
               exercise={exercise}
+              saved={plan && initial.exercises.find((e) => e.id === exercise.id)}
               known={known}
               index={index}
               isLast={index === draft.exercises.length - 1}
@@ -153,6 +166,8 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
 
 interface ExerciseFieldsProps {
   exercise: ExerciseDraft
+  /** As it is in the saved plan. */
+  saved?: ExerciseDraft
   known: KnownExercise[]
   index: number
   isLast: boolean
@@ -163,14 +178,16 @@ interface ExerciseFieldsProps {
   onRemove: () => void
 }
 
-function ExerciseFields({ exercise, known, index, isLast, errors, autoFocus, onChange, onMove, onRemove }: ExerciseFieldsProps) {
+function ExerciseFields({ exercise, saved, known, index, isLast, errors, autoFocus, onChange, onMove, onRemove }: ExerciseFieldsProps) {
   const position = `exercício ${index + 1}`
   const values = useRef<HTMLDivElement>(null)
   /** What the last suggestion filled in, so choosing another one can replace it. */
   const filled = useRef<ExerciseDraft>(undefined)
 
   function pick(name: string) {
-    const next = chooseExercise(exercise, known.find((e) => e.name === name) ?? { name, last: null }, filled.current)
+    // Taking the place of another exercise, the load saved for that one does not hold either.
+    const old = saved && !isSameExercise(saved.name, name) ? saved : undefined
+    const next = chooseExercise(exercise, known.find((e) => e.name === name) ?? { name, last: null }, filled.current ?? old)
     if (next.reps !== exercise.reps || next.load !== exercise.load) filled.current = next
     onChange(next)
     // The values are often right already: shows them and closes the keyboard, one Tab away from "Séries".

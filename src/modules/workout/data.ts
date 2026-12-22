@@ -5,6 +5,7 @@ import { nowIso, today, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { formatNumber, normalize, parseDecimal, plural } from '@/shared/lib/text'
 import { LOG_WORKOUT } from './actions'
+import { isSameExercise } from './exercises'
 import { clampRest } from './rest'
 
 const MAX_SETS = 20
@@ -141,14 +142,10 @@ function validatePlan(draft: PlanDraft) {
   return { name, exercises, errors: valid ? null : errors }
 }
 
-/** Creates or updates the plan. Returns what to fix, or null when saved. */
-/** "Supino reto" and "Supino reto com barra": one name only says more than the other. */
-function isSameExercise(a: string, b: string): boolean {
-  const [short, long] = [a, b].map((name) => normalize(name).split(/\s+/)).sort((x, y) => x.length - y.length) as [string[], string[]]
-  return short.every((word) => long.includes(word))
-}
-
-/** An exercise swapped for another one gets a new id, or it would inherit the loads of the old one. */
+/**
+ * Creates or updates the plan. Returns what to fix, or null when saved. An exercise swapped for
+ * another gets a new id, or it would inherit the loads of the old one.
+ */
 export async function savePlan(draft: PlanDraft): Promise<PlanErrors | null> {
   const { name, exercises, errors } = validatePlan(draft)
   if (errors) return errors

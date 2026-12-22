@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from './Button'
+import { FAILED_SAVE, failedInSheet } from './failedSave'
 import { CloseIcon } from './icons'
 
 /**
@@ -46,6 +47,7 @@ interface SheetProps {
 export function Sheet({ title, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const failed = failedInSheet.use()
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -55,6 +57,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
   useLayoutEffect(() => {
     const dialog = ref.current!
     const opener = document.activeElement
+    failedInSheet.set(false)
     dialog.showModal()
     const unfollow = followVisibleArea(dialog)
     dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
@@ -77,6 +80,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       ref={ref}
       aria-labelledby={titleId}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
+      onSubmitCapture={() => failedInSheet.set(false)}
       className="text-ink fixed inset-x-0 top-0 bottom-auto m-0 h-dvh max-h-none w-full max-w-none flex-col justify-end overflow-hidden bg-transparent open:flex sm:items-center sm:justify-center"
     >
       <div className="animate-rise bg-canvas max-h-[92%] w-full overflow-y-auto overscroll-contain rounded-t-3xl px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:rounded-3xl">
@@ -86,6 +90,11 @@ export function Sheet({ title, onClose, children }: SheetProps) {
           </h2>
           <IconButton label="Fechar" icon={CloseIcon} onClick={onClose} className="-mr-2" />
         </div>
+        {failed && (
+          <p role="alert" className="text-danger mb-3 font-medium">
+            {FAILED_SAVE}
+          </p>
+        )}
         {children}
       </div>
     </dialog>

@@ -53,6 +53,14 @@ showToast('Nota excluída', { undo })
 
 Se um segundo toque não encontra mais nada para excluir, a função devolve `null` e nenhum aviso aparece: senão, o novo aviso tomaria o lugar do desfazer que funciona. Desfaça só o que a ação mudou, nunca restaure uma tabela inteira.
 
+## Quando salvar falha
+
+O armazenamento pode encher ou o celular pode fechar o banco. Uma gravação que falha sem `catch` já mostra "Não foi possível salvar", no painel aberto ou como aviso. O módulo só precisa:
+
+- limpar o campo e o rascunho **depois** de salvar, ou devolver o texto no `catch` (sem apagar o que foi digitado enquanto isso);
+- liberar o botão num `finally`;
+- chamar `showFailedSave()` se tratar o erro por conta própria.
+
 ## Interface
 
 - Use os componentes de `@/shared/ui` e as cores do tema (`bg-surface`, `text-muted`, `TONES[tone]`), que já têm contraste conferido nos dois temas. Não crie cores.

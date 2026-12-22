@@ -37,8 +37,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   }
   const [stored, setDraft, clearDraft] = useDraft(`calories.${meal?.id ?? 'new'}`, initial)
   // Drafts written by earlier versions have fewer fields.
-  const found = { ...initial, ...stored }
-  const draft = meal || found.timeDay === day ? { ...found, timeDay: day } : { ...found, time: '', timeDay: day }
+  const draft = { ...initial, ...stored, timeDay: day, ...(meal || stored.timeDay === day ? {} : { time: '' }) }
   const [openedAt] = useState(nowTime)
   const [error, setError] = useState<FoodError | { field: 'kcal'; message: string } | null>(null)
   const kcalField = useRef<HTMLInputElement>(null)
