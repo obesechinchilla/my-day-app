@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useDraft } from '@/shared/lib/useDraft'
 import { Button, showToast, TextArea } from '@/shared/ui'
-import { createNote, deleteNote } from './data'
+import { createNote, deleteNote, getNote, noteText } from './data'
 
-/** Text typed after the last save. Undoing a save must not overwrite it. */
+/** What waits in the field since the last save, typed or brought back. Undoing a save must not overwrite it. */
 let typedSinceSave = ''
 
 export function QuickCapture({ onDone }: { onDone: () => void }) {
@@ -20,8 +20,12 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
       typedSinceSave = ''
       showToast('Nota salva', {
         undo: async () => {
+          // The note may have been opened and edited in the meantime.
+          const saved = await getNote(note.id)
+          if (!saved) return
           await deleteNote(note.id)
-          setText([text, typedSinceSave].filter(Boolean).join('\n\n'))
+          typedSinceSave = [noteText(saved), typedSinceSave].filter(Boolean).join('\n\n')
+          setText(typedSinceSave)
         },
       })
       onDone()

@@ -34,6 +34,26 @@ it('captures a note, and undo gives the text back', async () => {
   expect(captureField()).toHaveValue('comprar pilhas\n\noutra')
 })
 
+it('loses no text when edited or repeated saves are undone', async () => {
+  const user = userEvent.setup()
+  render(<ToastHost />)
+  for (const text of ['primeira', 'segunda']) {
+    const { unmount } = render(<QuickCapture onDone={() => {}} />)
+    await user.type(captureField(), text)
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(captureField()).toHaveValue(''))
+    unmount()
+  }
+  const first = (await listNotes()).find((n) => n.body === 'primeira')!
+  await updateNote(first.id, { body: 'primeira, com mais coisas' })
+  for (let left = 2; left > 0; left--) {
+    await user.click(screen.getAllByRole('button', { name: /^Desfazer/ })[0]!)
+    await waitFor(async () => expect(await listNotes()).toHaveLength(left - 1))
+  }
+  render(<QuickCapture onDone={() => {}} />)
+  expect((captureField() as HTMLTextAreaElement).value.split('\n\n').sort()).toEqual(['primeira, com mais coisas', 'segunda'])
+})
+
 it('keeps the capture draft after closing and saves once with Ctrl+Enter', async () => {
   const user = userEvent.setup()
   const onDone = vi.fn()
