@@ -90,9 +90,13 @@ function PrepareSheet({ recipe, onClose }: { recipe: Recipe; onClose: () => void
 
   async function save() {
     setSaving(true)
-    const undo = await prepareBatch(recipe, servings)
-    onClose()
-    showToast(`${plural(servings, 'marmita pronta', 'marmitas prontas')}`, { undo })
+    try {
+      const undo = await prepareBatch(recipe, servings)
+      onClose()
+      showToast(`${plural(servings, 'marmita pronta', 'marmitas prontas')}`, { undo })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (

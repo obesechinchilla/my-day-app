@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Task, TaskRepeat } from '@/shared/db'
 import { addDays, formatDay, isDay, type Day } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
@@ -121,6 +121,12 @@ export function Screen({ path }: { path: string[] }) {
 
   // Today has no day in the address, so the screen follows midnight.
   const goTo = (next: Day) => navigate(next === today ? '/planejamento' : `/planejamento/${next}`, { replace: true })
+
+  // A day opened as "Amanhã" becomes today at midnight, and from then on must follow the next one too.
+  const isTodayInAddress = path[0] === today
+  useEffect(() => {
+    if (isTodayInAddress) navigate('/planejamento', { replace: true })
+  }, [isTodayInAddress])
 
   return (
     <div className="mx-auto max-w-2xl">

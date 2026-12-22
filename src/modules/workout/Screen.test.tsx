@@ -175,3 +175,17 @@ it('offers a discarded workout again when the one that was in the way ends', asy
   expect(sessions.find((s) => s.id === first.id)).toMatchObject({ finishedAt: null, exercises: [{ sets: [{ done: true }, { done: false }] }] })
   expect(sessions.find((s) => s.id === second.id)!.finishedAt).not.toBeNull()
 })
+
+it('shows the saved load when a removed set comes back in the middle', async () => {
+  await savePlan(plan)
+  const { session } = (await startWorkout('A'))!
+  await updateSet(session.id, 'e', 0, { load: 40 })
+  await updateSet(session.id, 'e', 1, { load: 50 })
+  const user = open(`/academia/treino/${session.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Remover última série de Supino' }))
+  await screen.findByText('Série removida')
+  await user.click(screen.getByRole('button', { name: 'Adicionar série de Supino' }))
+  await waitFor(async () => expect((await listSessions())[0]!.exercises[0]!.sets).toHaveLength(2))
+  await user.click(screen.getByRole('button', { name: /^Desfazer/ }))
+  await waitFor(() => expect(screen.getAllByLabelText(/^Carga/).map((e) => (e as HTMLInputElement).value)).toEqual(['40', '50', '40']))
+})

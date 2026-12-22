@@ -248,9 +248,12 @@ interface NumberFieldProps {
   onChange: (value: number | null) => void
 }
 
-/** Keeps what is typed locally, so typing never waits for the database; saves each valid value. */
+/** Shows the text as typed, saving each valid value, until the field is left and the value is saved. Then shows what is saved. */
 function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldProps) {
-  const [text, setText] = useState(() => toInput(value))
+  const [typed, setTyped] = useState<string | null>(null)
+  const [isFocused, setIsFocused] = useState(false)
+  if (!isFocused && typed !== null && parse(typed) === value) setTyped(null)
+  const text = typed ?? toInput(value)
   return (
     <TextField
       label={label}
@@ -259,11 +262,17 @@ function NumberField({ label, inputMode, value, parse, onChange }: NumberFieldPr
       enterKeyHint="done"
       value={text}
       aria-invalid={parse(text) === undefined || undefined}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => {
+        setIsFocused(true)
+        e.target.select()
+      }}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      onBlur={() => parse(text) === undefined && setText(toInput(value))}
+      onBlur={() => {
+        setIsFocused(false)
+        if (parse(text) === undefined) setTyped(null)
+      }}
       onChange={(e) => {
-        setText(e.target.value)
+        setTyped(e.target.value)
         const next = parse(e.target.value)
         if (next !== undefined) onChange(next)
       }}

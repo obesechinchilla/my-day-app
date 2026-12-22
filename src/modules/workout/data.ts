@@ -71,6 +71,8 @@ export interface ExerciseDraft {
   sets: string
   reps: string
   load: string
+  /** The name came from a suggestion, so it may be another exercise and not a new spelling. */
+  picked?: boolean
 }
 
 export interface PlanDraft {
@@ -99,9 +101,9 @@ export function chooseExercise(draft: ExerciseDraft, { name, last }: KnownExerci
   const isUntouched = [DEFAULT_VALUES, filled].some(
     (v) => v && v.sets === draft.sets && v.reps === draft.reps && v.load === draft.load,
   )
-  if (!isUntouched) return { ...draft, name }
+  if (!isUntouched) return { ...draft, name, picked: true }
   // A plan needs at least one repetition.
-  return { ...draft, name, reps: last?.reps ? toInput(last.reps) : DEFAULT_VALUES.reps, load: toInput(last?.load ?? null) }
+  return { ...draft, name, picked: true, reps: last?.reps ? toInput(last.reps) : DEFAULT_VALUES.reps, load: toInput(last?.load ?? null) }
 }
 
 export const blankPlan = (): PlanDraft => ({ id: newId(), name: '', exercises: [blankExercise()] })
@@ -140,13 +142,31 @@ function validatePlan(draft: PlanDraft) {
 }
 
 /** Creates or updates the plan. Returns what to fix, or null when saved. */
+/** "Supino reto" and "Supino reto com barra": one name only says more than the other. */
+function isSameExercise(a: string, b: string): boolean {
+  const [short, long] = [a, b].map((name) => normalize(name).split(/\s+/)).sort((x, y) => x.length - y.length) as [string[], string[]]
+  return short.every((word) => long.includes(word))
+}
+
+/** An exercise swapped for another one gets a new id, or it would inherit the loads of the old one. */
 export async function savePlan(draft: PlanDraft): Promise<PlanErrors | null> {
   const { name, exercises, errors } = validatePlan(draft)
   if (errors) return errors
   await db.transaction('rw', db.workoutPlans, async () => {
     const now = nowIso()
-    const createdAt = (await db.workoutPlans.get(draft.id))?.createdAt ?? now
-    await db.workoutPlans.put({ id: draft.id, name, exercises, createdAt, updatedAt: now })
+    const saved = await db.workoutPlans.get(draft.id)
+    const picked = new Set(draft.exercises.filter((e) => e.picked).map((e) => e.id))
+    const isSwapped = (e: { id: string; name: string }) => {
+      const before = picked.has(e.id) && saved?.exercises.find((old) => old.id === e.id)
+      return before && !isSameExercise(before.name, e.name)
+    }
+    await db.workoutPlans.put({
+      id: draft.id,
+      name,
+      exercises: exercises.map((e) => (isSwapped(e) ? { ...e, id: newId() } : e)),
+      createdAt: saved?.createdAt ?? now,
+      updatedAt: now,
+    })
   })
   return null
 }

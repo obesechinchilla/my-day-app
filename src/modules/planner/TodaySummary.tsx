@@ -44,7 +44,7 @@ export function TodaySummary() {
                 <div className="relative z-10">
                   <TaskCheck
                     task={task}
-                    onCompleted={() => showToast('Tarefa concluída', { undo: () => setTaskDone(task.id, false) })}
+                    onCompleted={() => showToast('Tarefa concluída', { undo: async () => void (await setTaskDone(task.id, false)) })}
                   />
                 </div>
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>

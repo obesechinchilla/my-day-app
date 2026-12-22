@@ -288,3 +288,17 @@ it('puts removed sets back in order, whichever undo comes first', async () => {
     expect((await setsOf(id)).map((s) => s.load)).toEqual([10, 20, 30])
   }
 })
+
+it('does not give the loads of an exercise to the one that took its place', async () => {
+  await savePlan(draft({ exercises: [{ ...bench, name: 'Leg press 45°' }] }))
+  const idAfter = async (name: string, picked?: boolean) => {
+    await savePlan(draft({ exercises: [{ ...bench, name, picked }] }))
+    const id = (await getPlan('A'))!.exercises[0]!.id
+    await savePlan(draft({ exercises: [{ ...bench, name: 'Leg press 45°' }] }))
+    return id
+  }
+  expect(await idAfter('Cadeira extensora', true)).not.toBe('bench')
+  // A spelling corrected by hand and a more complete name are the same exercise.
+  expect(await idAfter('Leg pres')).toBe('bench')
+  expect(await idAfter('Leg press', true)).toBe('bench')
+})

@@ -55,13 +55,22 @@ export async function updateTask(id: string, fields: TaskFields): Promise<void> 
   await db.tasks.update(id, clean(fields))
 }
 
-export function setTaskDone(id: string, done: boolean): Promise<void> {
+/** Returns the undo of a reopened task, which keeps the day its XP belongs to; null otherwise. */
+export function setTaskDone(id: string, done: boolean): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.tasks, db.xpEvents, async () => {
     const task = await db.tasks.get(id)
-    if (!task || Boolean(task.completedAt) === done) return
+    if (!task || Boolean(task.completedAt) === done) return null
     await db.tasks.update(id, { completedAt: done ? nowIso() : null })
-    if (done) await recordAction(COMPLETE_TASK, id)
-    else await undoAction(COMPLETE_TASK, id)
+    if (done) {
+      await recordAction(COMPLETE_TASK, id)
+      return null
+    }
+    const events = await undoAction(COMPLETE_TASK, id)
+    return () =>
+      db.transaction('rw', db.tasks, db.xpEvents, async () => {
+        // The task may have been deleted since.
+        if (await db.tasks.update(id, { completedAt: task.completedAt })) await restoreEvents(events)
+      })
   })
 }
 

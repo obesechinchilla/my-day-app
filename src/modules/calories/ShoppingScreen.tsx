@@ -22,7 +22,12 @@ export function ShoppingScreen() {
     field.current?.focus()
     if (!name.trim()) return
     clearName('')
-    if (!(await addShoppingItem(name))) showToast(`${name.trim()} já está na lista`)
+    try {
+      if (!(await addShoppingItem(name))) showToast(`${name.trim()} já está na lista`)
+    } catch {
+      setName(name)
+      showToast('Não foi possível adicionar. Tente de novo.')
+    }
   }
 
   async function clearBought() {
@@ -107,9 +112,13 @@ function RecipesSheet({ onClose }: { onClose: () => void }) {
 
   async function add() {
     setSaving(true)
-    const undo = await addRecipesToShopping(choices)
-    onClose()
-    showToast('Ingredientes na lista de compras', { undo })
+    try {
+      const undo = await addRecipesToShopping(choices)
+      onClose()
+      showToast('Ingredientes na lista de compras', { undo })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (

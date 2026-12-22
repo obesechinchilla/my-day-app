@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { Task } from '@/shared/db'
-import { CheckIcon } from '@/shared/ui'
+import { CheckIcon, showToast } from '@/shared/ui'
 import { setTaskDone } from './data'
 
 /** The row leaves the list when checked and the next one takes its place, under the same finger. */
@@ -36,9 +36,10 @@ export function TaskCheck({ task, onCompleted }: TaskCheckProps) {
     if (isDoubleTap(task.id, event.currentTarget.closest('ul'), event.timeStamp)) return
     // Clicks made with the keyboard have no count.
     const focusNext = event.detail === 0 ? nextFocus(event.currentTarget) : null
-    await setTaskDone(task.id, !done)
+    const undo = await setTaskDone(task.id, !done)
     focusNext?.focus({ preventScroll: focusNext.tagName === 'MAIN' })
     if (!done) onCompleted?.()
+    else if (undo) showToast('Tarefa reaberta', { undo })
   }
 
   return (

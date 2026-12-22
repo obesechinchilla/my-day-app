@@ -37,11 +37,11 @@ it('fills only values nobody typed', () => {
   const blank = blankExercise()
   const supino = { name: 'Supino', last: set(8, 42.5) }
   const filled = chooseExercise(blank, supino)
-  expect(filled).toEqual({ ...blank, name: 'Supino', reps: '8', load: '42,5' })
-  expect(chooseExercise({ ...blank, load: '20' }, supino)).toEqual({ ...blank, name: 'Supino', load: '20' })
-  expect(chooseExercise(blank, { name: 'Prancha', last: set(null, null) })).toEqual({ ...blank, name: 'Prancha' })
-  expect(chooseExercise(filled, { name: 'Remada', last: null }, filled)).toEqual({ ...blank, name: 'Remada' })
-  expect(chooseExercise(filled, { name: 'Remada', last: null })).toEqual({ ...filled, name: 'Remada' })
+  expect(filled).toMatchObject({ ...blank, name: 'Supino', reps: '8', load: '42,5' })
+  expect(chooseExercise({ ...blank, load: '20' }, supino)).toMatchObject({ ...blank, name: 'Supino', load: '20' })
+  expect(chooseExercise(blank, { name: 'Prancha', last: set(null, null) })).toMatchObject({ ...blank, name: 'Prancha' })
+  expect(chooseExercise(filled, { name: 'Remada', last: null }, filled)).toMatchObject({ ...blank, name: 'Remada' })
+  expect(chooseExercise(filled, { name: 'Remada', last: null })).toMatchObject({ ...filled, name: 'Remada' })
 })
 
 it('suggests while typing, fills the last values and leaves the keyboard closed', async () => {

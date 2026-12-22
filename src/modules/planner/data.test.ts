@@ -86,3 +86,16 @@ it('deletes a task with its XP and restores both as they were', async () => {
   await undo()
   expect([await db.tasks.toArray(), await listEvents()]).toEqual(before)
 })
+
+it('undoing a reopened task keeps the day of its XP', async () => {
+  const { id } = await addTask({ title: 'a', day: DAY })
+  await setTaskDone(id, true)
+  await db.xpEvents.toCollection().modify({ day: DAY })
+  const [events, tasks] = [await listEvents(), await listTasks(DAY)]
+  const undo = await setTaskDone(id, false)
+  // Checked again by hand before noticing the undo.
+  await setTaskDone(id, true)
+  await undo!()
+  expect(await listEvents()).toEqual(events)
+  expect(await listTasks(DAY)).toEqual(tasks)
+})

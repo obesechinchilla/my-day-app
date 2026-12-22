@@ -84,7 +84,7 @@ export function DayScreen({ asked }: { asked?: string }) {
           </ul>
         </section>
         <div className="min-w-0">
-          <WaterSection key={day} day={day} />
+          <WaterSection day={day} />
           <Link to="/calorias/historico" className="bg-surface rounded-card mt-3 flex min-h-14 items-center gap-3 px-4 font-semibold">
             <span className="flex-1">Últimos dias</span>
             <ChevronRightIcon size={18} />

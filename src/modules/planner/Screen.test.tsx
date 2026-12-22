@@ -211,3 +211,9 @@ it('says when the task moved to a day where it already repeats', async () => {
   expect(await screen.findByText('Amanhã ela já se repete. Ficaram duas.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Desfazer' })).toBeVisible()
 })
+
+it('follows midnight also when opened on a day that became today', async () => {
+  window.location.hash = `/planejamento/${today()}`
+  render(<Screen path={[today()]} />)
+  await waitFor(() => expect(window.location.hash).toBe('#/planejamento'))
+})

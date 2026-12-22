@@ -12,7 +12,8 @@ import { WaterSheet } from './WaterSheet'
 export function WaterSection({ day }: { day: Day }) {
   const entries = useLiveQuery(() => listWater(day), day)
   const goal = useLiveQuery(getWaterGoal)
-  const [asking, setAsking] = useState(false)
+  /** The day the panel was opened on, so it stays the same after midnight. */
+  const [asking, setAsking] = useState<Day | null>(null)
   const [editingGoal, setEditingGoal] = useState(false)
   const total = totalWater(entries ?? [])
 
@@ -60,7 +61,7 @@ export function WaterSection({ day }: { day: Day }) {
           </button>
         ))}
       </div>
-      <Button variant="secondary" className="mt-2 w-full" onClick={() => setAsking(true)}>
+      <Button variant="secondary" className="mt-2 w-full" onClick={() => setAsking(day)}>
         Outra quantidade
       </Button>
       {goal === null && (
@@ -100,7 +101,7 @@ export function WaterSection({ day }: { day: Day }) {
           onClose={() => setEditingGoal(false)}
         />
       )}
-      {asking && <WaterSheet day={day} onClose={() => setAsking(false)} />}
+      {asking && <WaterSheet day={asking} onClose={() => setAsking(null)} />}
     </section>
   )
 }
