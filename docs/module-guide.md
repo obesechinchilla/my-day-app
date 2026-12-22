@@ -22,6 +22,10 @@ src/modules/<modulo>/
 - Ids com `newId()`, instantes com `nowIso()`, dias com `today()` ou `useToday()`. Contas de dia só com `addDays`.
 - Quem grava valida e normaliza (`trim`, números finitos). O formato das linhas está em `shared/db/tables.ts`.
 
+## Mudar o formato dos dados
+
+Só na sessão principal: tipo e validação em `shared/db/tables.ts`, tabela em `database.ts` e uma versão nova em `migrations.ts`. Nunca edite uma versão já publicada. Teste a migração do banco e a de uma cópia antiga, inclusive pulando versões.
+
 ## XP
 
 Na mesma transação que grava o registro, com `db.xpEvents` na lista:
@@ -47,13 +51,17 @@ const undo = await deleteNote(id)
 showToast('Nota excluída', { undo })
 ```
 
+Se um segundo toque não encontra mais nada para excluir, a função devolve `null` e nenhum aviso aparece: senão, o novo aviso tomaria o lugar do desfazer que funciona. Desfaça só o que a ação mudou, nunca restaure uma tabela inteira.
+
 ## Interface
 
 - Use os componentes de `@/shared/ui` e as cores do tema (`bg-surface`, `text-muted`, `TONES[tone]`), que já têm contraste conferido nos dois temas. Não crie cores.
 - Desenhe para 375px, com alvos de 44px ou mais. A área útil tem 343px; um cartão "half" em Hoje tem uns 134px úteis.
-- O botão flutuante de nota cobre 56px no canto inferior direito; o `main` já tem espaço no fim.
+- No celular, o botão de nota fica dentro da barra de baixo e não cobre a tela. O `main` já tem espaço no fim.
 - Campos com rótulo (`TextField`, `TextArea`), `inputMode="numeric"` ou `"decimal"` em números, `enterKeyHint` quando ajudar. Decimais aceitam vírgula com `parseDecimal`.
 - Formulários são `<form>` de verdade: Enter envia. Rascunho com `useDraft`, limpo depois de salvar.
+- Ao editar um registro com rascunho antigo, mostre `UnsavedEdits`: sem o aviso, a edição abandonada parece o valor salvo.
+- Botão que cria algo com um toque usa `isRepeatTap(ação)` contra o toque duplo. Não use onde tocar várias vezes é normal, como na água.
 - Painel com `{open && <Sheet ...>}`; o campo que recebe foco leva `data-autofocus`.
 - Em `TodaySummary`, o cartão inteiro já é um link. Botões dentro dele precisam de `relative z-10`.
 - Textos curtos, em português do Brasil, sem culpa nem julgamento e sem travessão.

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { Meal } from '@/shared/db'
 import { isDay, nowTime, type Day } from '@/shared/lib/dates'
-import { navigate } from '@/shared/lib/router'
+import { Link, navigate } from '@/shared/lib/router'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -9,6 +9,7 @@ import { useToday } from '@/shared/lib/useToday'
 import {
   BackToToday,
   Button,
+  ChevronRightIcon,
   DaySwitcher,
   EmptyState,
   IconButton,
@@ -84,6 +85,10 @@ export function DayScreen({ asked }: { asked?: string }) {
         </section>
         <div className="min-w-0">
           <WaterSection key={day} day={day} />
+          <Link to="/calorias/historico" className="bg-surface rounded-card mt-3 flex min-h-14 items-center gap-3 px-4 font-semibold">
+            <span className="flex-1">Últimos dias</span>
+            <ChevronRightIcon size={18} />
+          </Link>
         </div>
       </div>
       {sheet && <MealSheet day={sheet.day} meal={sheet.meal} onClose={() => setSheet(null)} />}
