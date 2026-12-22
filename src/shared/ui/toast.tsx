@@ -7,45 +7,61 @@ interface Toast {
   undo?: () => unknown
 }
 
-const store = createStore<Toast | null>(null)
+const store = createStore<Toast[]>([])
 let nextId = 1
 
 /** Short message near the bottom. With `undo`, shows "Desfazer" for longer. */
 export function showToast(message: string, options: { undo?: () => unknown } = {}) {
-  store.set({ id: nextId++, message, undo: options.undo })
+  // One earlier message stays while it still offers an undo, so a new action never takes it away.
+  const kept = store.get().filter((t) => t.undo).slice(-1)
+  store.set([...kept, { id: nextId++, message, undo: options.undo }])
+}
+
+export const clearToasts = () => store.set([])
+
+const remove = (id: number) => store.set(store.get().filter((t) => t.id !== id))
+
+function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; latest: boolean }) {
+  useEffect(() => {
+    const close = () => {
+      // An open panel blocks what is behind it: the undo waits until it can be reached.
+      if (undo && document.querySelector('dialog[open]')) timer = setTimeout(close, 3000)
+      else remove(id)
+    }
+    let timer = setTimeout(close, undo ? 8000 : 3500)
+    return () => clearTimeout(timer)
+  }, [id, undo])
+
+  return (
+    <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md items-center gap-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
+      <span className="line-clamp-2 min-w-0 py-2 pr-2 text-sm font-medium break-words">{message}</span>
+      {undo && (
+        <button
+          type="button"
+          aria-label={latest ? undefined : `Desfazer: ${message}`}
+          className="min-h-11 shrink-0 rounded-xl px-3 font-bold underline underline-offset-4"
+          onClick={async () => {
+            remove(id)
+            await undo()
+          }}
+        >
+          Desfazer
+        </button>
+      )}
+    </div>
+  )
 }
 
 export function ToastHost() {
-  const toast = store.use()
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => store.set(null), toast.undo ? 8000 : 3500)
-    return () => clearTimeout(timer)
-  }, [toast])
-
+  const toasts = store.use()
   return (
     <div
       role="status"
-      className="pointer-events-none fixed right-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-30 flex md:right-auto md:bottom-6 md:left-28"
+      className="pointer-events-none fixed right-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-30 flex flex-col items-start gap-2 md:right-auto md:bottom-6 md:left-28"
     >
-      {toast && (
-        <div key={toast.id} className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md items-center gap-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
-          <span className="line-clamp-2 min-w-0 py-2 pr-2 text-sm font-medium break-words">{toast.message}</span>
-          {toast.undo && (
-            <button
-              type="button"
-              className="min-h-11 shrink-0 rounded-xl px-3 font-bold underline underline-offset-4"
-              onClick={async () => {
-                store.set(null)
-                await toast.undo?.()
-              }}
-            >
-              Desfazer
-            </button>
-          )}
-        </div>
-      )}
+      {toasts.map((toast, i) => (
+        <ToastItem key={toast.id} toast={toast} latest={i === toasts.length - 1} />
+      ))}
     </div>
   )
 }

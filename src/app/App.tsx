@@ -6,6 +6,7 @@ import { MODULES } from './modules'
 import { Navigation } from './Navigation'
 import { ProgressScreen } from './ProgressScreen'
 import { Rewards } from './Rewards'
+import { useScrollMemory } from './scrollMemory'
 import { SettingsScreen } from './SettingsScreen'
 import { TodayScreen } from './TodayScreen'
 
@@ -40,6 +41,7 @@ export function App() {
   const lastPath = useRef(path)
   const [capturing, setCapturing] = useState(false)
   const { title, screen } = resolve(path)
+  useScrollMemory(path)
 
   useEffect(() => {
     document.title = title === 'Hoje' ? 'Meu dia' : `${title} | Meu dia`
@@ -48,7 +50,6 @@ export function App() {
   useEffect(() => {
     if (lastPath.current === path) return
     lastPath.current = path
-    window.scrollTo(0, 0)
     // Keep focus where the new screen put it (e.g. an autofocused field).
     if (!main.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true })
   }, [path])
@@ -84,7 +85,9 @@ export function App() {
         </Sheet>
       )}
       <ToastHost />
-      <Rewards />
+      <ErrorBoundary silent resetKey={path}>
+        <Rewards />
+      </ErrorBoundary>
     </>
   )
 }

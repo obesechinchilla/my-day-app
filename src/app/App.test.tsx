@@ -66,7 +66,7 @@ describe('settings', () => {
   it('explains a bad file and changes nothing', async () => {
     await db.notes.add(note('current'))
     await upload('oops')
-    expect(await screen.findByRole('alert')).toHaveTextContent('não é um JSON válido')
+    expect(await screen.findByRole('alert')).toHaveTextContent('não é uma cópia do Meu dia')
     expect(await db.notes.count()).toBe(1)
   })
   it('remembers the theme', async () => {

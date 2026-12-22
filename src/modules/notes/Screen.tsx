@@ -9,8 +9,9 @@ import { collectTags, describeNote, listNotes, searchNotes } from './data'
 import { formatInstant } from './formatInstant'
 import { NoteEditor } from './NoteEditor'
 
-const NO_FILTER = { query: '', tag: null as string | null }
-/** Outside the component so the search is still there when coming back from a note. */
+const PAGE = 50
+const NO_FILTER = { query: '', tag: null as string | null, limit: PAGE }
+/** Outside the component so the list is the same when coming back from a note. */
 const filterStore = createStore(NO_FILTER)
 
 export function Screen({ path }: { path: string[] }) {
@@ -48,7 +49,7 @@ function NoteList() {
         enterKeyHint="search"
         placeholder="Buscar notas"
         value={filter.query}
-        onChange={(e) => filterStore.set({ ...filter, query: e.target.value })}
+        onChange={(e) => filterStore.set({ ...filter, query: e.target.value, limit: PAGE })}
       />
       {tags.length > 0 && (
         <div role="group" aria-label="Filtrar por tag" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
@@ -59,7 +60,7 @@ function NoteList() {
                 key={tag}
                 type="button"
                 aria-pressed={active}
-                onClick={() => filterStore.set({ ...filter, tag: active ? null : tag })}
+                onClick={() => filterStore.set({ ...filter, tag: active ? null : tag, limit: PAGE })}
                 className={`min-h-11 max-w-60 shrink-0 truncate rounded-full px-4 text-sm font-semibold ${active ? 'bg-notes-strong text-on-strong' : 'bg-notes text-notes-ink'}`}
               >
                 {tag}
@@ -79,11 +80,18 @@ function NoteList() {
           </Button>
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {found.map((note) => (
-            <NoteCard key={note.id} note={note} />
-          ))}
-        </ul>
+        <>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {found.slice(0, filter.limit).map((note) => (
+              <NoteCard key={note.id} note={note} />
+            ))}
+          </ul>
+          {found.length > filter.limit && (
+            <Button variant="ghost" className="mt-2 w-full" onClick={() => filterStore.set({ ...filter, limit: filter.limit + PAGE })}>
+              Ver mais
+            </Button>
+          )}
+        </>
       )}
     </>
   )

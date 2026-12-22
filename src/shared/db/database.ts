@@ -60,3 +60,10 @@ export class AppDatabase extends Dexie {
 }
 
 export const db = new AppDatabase()
+
+// Another tab opened a newer version of the app. This one must not go on writing in the old format.
+db.on('versionchange', () => {
+  db.close()
+  window.location.reload()
+  return false
+})

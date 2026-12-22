@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react'
 import {
-  BackupError, createBackup, downloadBackup, getSetting, LAST_BACKUP_KEY, parseBackup, restoreBackup, setSetting, type Backup,
+  BackupError, createBackup, getSetting, LAST_BACKUP_KEY, parseBackup, restoreBackup, setSetting, type Backup,
 } from '@/shared/db'
 import { formatDay, toDay } from '@/shared/lib/dates'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, PageHeader, Sheet, showToast, Switch } from '@/shared/ui'
+import { BackupButton } from './BackupButton'
 import { playRewardSound, SOUND_KEY } from './sound'
+import { UpdateSection } from './UpdateSection'
 import { setTheme, useTheme, type Theme } from './theme'
 
 const THEMES: [Theme, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
@@ -18,6 +20,9 @@ export function SettingsScreen() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  /** What an import replaced. Stays until this screen is left, longer than the message with "Desfazer". */
+  const [replaced, setReplaced] = useState<Backup | null>(null)
 
   async function readFile(file: File) {
     setError(null)
@@ -28,15 +33,25 @@ export function SettingsScreen() {
     }
   }
 
+  async function putBack(before: Backup) {
+    await restoreBackup(before)
+    setReplaced(null)
+  }
+
   async function confirmImport(backup: Backup) {
+    // A second tap would keep the imported data as the "before".
+    if (importing) return
+    setImporting(true)
     try {
       const before = await createBackup()
-      await restoreBackup(backup)
-      setPending(null)
-      showToast('Dados importados', { undo: () => restoreBackup(before) })
+      await restoreBackup(backup, { fromFile: true })
+      setReplaced(before)
+      showToast('Dados importados', { undo: () => putBack(before) })
     } catch {
-      setPending(null)
       setError('Não foi possível importar. Seus dados atuais não mudaram.')
+    } finally {
+      setPending(null)
+      setImporting(false)
     }
   }
 
@@ -49,20 +64,13 @@ export function SettingsScreen() {
             Seus dados
           </h2>
           <p className="text-muted mt-1">
-            Tudo fica só neste aparelho. Baixe uma cópia de vez em quando: se o navegador for limpo ou o celular trocado, é ela que traz tudo de volta.
+            Tudo fica só neste aparelho. Guarde uma cópia de vez em quando, fora do aparelho se puder: se o navegador for limpo ou o celular trocado, é ela que traz tudo de volta.
           </p>
           <p className="mt-3 font-medium">
-            {lastBackup ? `Última cópia: ${formatDay(toDay(new Date(lastBackup))).toLowerCase()}` : 'Nenhuma cópia baixada ainda'}
+            {lastBackup ? `Última cópia: ${formatDay(toDay(new Date(lastBackup))).toLowerCase()}` : 'Nenhuma cópia guardada ainda'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              onClick={async () => {
-                await downloadBackup()
-                showToast('Cópia baixada')
-              }}
-            >
-              Baixar cópia
-            </Button>
+            <BackupButton />
             <Button variant="secondary" onClick={() => fileInput.current?.click()}>
               Importar cópia
             </Button>
@@ -79,6 +87,11 @@ export function SettingsScreen() {
               }}
             />
           </div>
+          {replaced && (
+            <Button variant="ghost" className="mt-2" onClick={() => void putBack(replaced)}>
+              Voltar aos dados de antes
+            </Button>
+          )}
           {error && (
             <p role="alert" className="text-danger mt-3 font-medium">
               {error}
@@ -112,6 +125,8 @@ export function SettingsScreen() {
             }}
           />
         </section>
+
+        <UpdateSection />
       </div>
 
       {pending && (
@@ -121,7 +136,7 @@ export function SettingsScreen() {
             {plural(Object.values(pending.tables).reduce((n, rows) => n + rows.length, 0), 'registro', 'registros')}. Ela substitui tudo o que está aqui agora.
           </p>
           <div className="mt-5 grid gap-2">
-            <Button onClick={() => void confirmImport(pending)}>Trocar pelos dados da cópia</Button>
+            <Button disabled={importing} onClick={() => void confirmImport(pending)}>Trocar pelos dados da cópia</Button>
             <Button variant="ghost" onClick={() => setPending(null)}>
               Cancelar
             </Button>
