@@ -145,3 +145,30 @@ it('summarizes the two latest notes', async () => {
   expect(await screen.findByText('3 notas')).toBeInTheDocument()
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
 })
+
+it('sends a note to another app, and closing the share sheet is not an error', async () => {
+  const user = userEvent.setup()
+  const note = await createNote('comprar pilhas')
+  const share = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new DOMException('', 'AbortError')).mockRejectedValueOnce(new Error('x'))
+  Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+  try {
+    render(<><Screen path={[note.id]} /><ToastHost /></>)
+    const button = await screen.findByRole('button', { name: 'Compartilhar nota' })
+    await user.click(button)
+    expect(share).toHaveBeenCalledWith({ text: 'comprar pilhas' })
+    await user.click(button)
+    expect(screen.queryByText(/Não deu para compartilhar/)).not.toBeInTheDocument()
+    await user.click(button)
+    expect(await screen.findByText(/Não deu para compartilhar/)).toBeInTheDocument()
+  } finally {
+    Reflect.deleteProperty(navigator, 'share')
+  }
+})
+
+it('shows where the searched word is', async () => {
+  await createNote('Viagem\numa linha\noutra\nmais uma\nlevar carregador')
+  render(<Screen path={[]} />)
+  await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar notas' }), 'carreg')
+  expect((await screen.findByText('carregador')).tagName).toBe('MARK')
+  await userEvent.clear(screen.getByRole('searchbox', { name: 'Buscar notas' }))
+})

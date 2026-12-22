@@ -60,6 +60,26 @@ export function describeNote(note: Note): { heading: string; preview: string } {
   return { heading: firstLine.trim() || 'Nota sem texto', preview: rest.join('\n').trim() }
 }
 
+const WORDS_BEFORE = 5
+
+/** The part of the text where the search was found, when the heading does not show it already. */
+export function findExcerpt(note: Note, query: string): { before: string; match: string; after: string } | null {
+  const heading = normalize(describeNote(note).heading)
+  const missing = normalize(query).split(/\s+/).filter((word) => word && !heading.includes(word))
+  const text = note.body.trim().split(/\s+/)
+  const at = text.findIndex((part) => missing.some((word) => normalize(part).includes(word)))
+  if (at < 0) return null
+  const start = Math.max(0, at - WORDS_BEFORE)
+  return {
+    before: (start > 0 ? '… ' : '') + text.slice(start, at).join(' '),
+    match: text[at]!,
+    after: text.slice(at + 1, at + 40).join(' '),
+  }
+}
+
+/** Plain text to send to another app. */
+export const noteText = ({ title, body }: Pick<Note, 'title' | 'body'>): string => [title.trim(), body.trim()].filter(Boolean).join('\n\n')
+
 /* ---------- Writing ---------- */
 
 export async function createNote(text: string): Promise<Note> {
@@ -87,15 +107,16 @@ export async function updateNote(id: string, changes: NoteChanges): Promise<void
   })
 }
 
-/** Returns the function that undoes it. */
-export async function deleteNote(id: string): Promise<() => Promise<void>> {
+/** Returns the function that undoes it, or null when it was already gone. */
+export async function deleteNote(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.notes, db.xpEvents, async () => {
     const note = await db.notes.get(id)
+    if (!note) return null
     await db.notes.delete(id)
     const events = await removeRecordEvents(id)
     return () =>
       db.transaction('rw', db.notes, db.xpEvents, async () => {
-        if (note) await db.notes.put(note)
+        await db.notes.put(note)
         await restoreEvents(events)
       })
   })

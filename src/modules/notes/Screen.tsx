@@ -5,7 +5,7 @@ import { normalize, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, EmptyState, PageHeader, TextField } from '@/shared/ui'
-import { collectTags, describeNote, listNotes, searchNotes } from './data'
+import { collectTags, describeNote, findExcerpt, listNotes, searchNotes } from './data'
 import { formatInstant } from './formatInstant'
 import { NoteEditor } from './NoteEditor'
 
@@ -83,7 +83,7 @@ function NoteList() {
         <>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {found.slice(0, filter.limit).map((note) => (
-              <NoteCard key={note.id} note={note} />
+              <NoteCard key={note.id} note={note} query={filter.query} />
             ))}
           </ul>
           {found.length > filter.limit && (
@@ -97,14 +97,21 @@ function NoteList() {
   )
 }
 
-function NoteCard({ note }: { note: Note }) {
+function NoteCard({ note, query }: { note: Note; query: string }) {
   const today = useToday()
   const { heading, preview } = describeNote(note)
+  const excerpt = findExcerpt(note, query)
   return (
     <li className="min-w-0">
       <Link to={`/notas/${note.id}`} className="bg-surface rounded-card flex h-full flex-col p-4">
         <h2 className="line-clamp-2 font-bold break-words">{heading}</h2>
-        {preview && <p className="text-muted mt-1 line-clamp-3 break-words">{preview}</p>}
+        {excerpt ? (
+          <p className="text-muted mt-1 line-clamp-3 break-words">
+            {excerpt.before} <mark className="bg-notes text-notes-ink rounded px-0.5 font-semibold">{excerpt.match}</mark> {excerpt.after}
+          </p>
+        ) : (
+          preview && <p className="text-muted mt-1 line-clamp-3 break-words">{preview}</p>
+        )}
         <p className="text-muted mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-sm">
           <time dateTime={note.updatedAt}>{formatInstant(note.updatedAt, today)}</time>
           {note.tags.map((tag) => (

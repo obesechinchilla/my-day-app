@@ -3,8 +3,8 @@ import type { Note } from '@/shared/db'
 import { Link, navigate } from '@/shared/lib/router'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { EmptyState, IconButton, PageHeader, showToast, TextArea, TextField, TrashIcon } from '@/shared/ui'
-import { deleteNote, getNote, updateNote, type NoteChanges } from './data'
+import { EmptyState, IconButton, PageHeader, ShareIcon, showToast, TextArea, TextField, TrashIcon } from '@/shared/ui'
+import { deleteNote, getNote, noteText, updateNote, type NoteChanges } from './data'
 import { formatInstant } from './formatInstant'
 import { TagEditor } from './TagEditor'
 
@@ -48,12 +48,26 @@ function Editor({ note }: { note: Note }) {
   async function remove() {
     navigate('/notas', { replace: true })
     const undo = await deleteNote(note.id)
-    showToast('Nota excluída', { undo })
+    if (undo) showToast('Nota excluída', { undo })
+  }
+
+  /** The phone's own share sheet, or the clipboard where there is none. */
+  async function send() {
+    const text = noteText(fields)
+    try {
+      if (typeof navigator.share === 'function') return await navigator.share({ text })
+      await navigator.clipboard.writeText(text)
+      showToast('Nota copiada')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      showToast('Não deu para compartilhar. Selecione o texto e copie.')
+    }
   }
 
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Nota" back="/notas">
+        {noteText(fields) !== '' && <IconButton label="Compartilhar nota" icon={ShareIcon} onClick={send} />}
         <IconButton label="Excluir nota" icon={TrashIcon} onClick={remove} className="-mr-2" />
       </PageHeader>
       <div className="grid gap-4">

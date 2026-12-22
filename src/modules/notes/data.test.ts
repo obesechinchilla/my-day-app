@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, type Note } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
-import { addTag, collectTags, createNote, deleteNote, describeNote, getNote, listNotes, normalizeTags, searchNotes, updateNote } from './data'
+import { addTag, collectTags, createNote, deleteNote, describeNote, findExcerpt, getNote, listNotes, normalizeTags, noteText, searchNotes, updateNote } from './data'
 
 const note = (id: string, fields: Partial<Note>): Note => ({
   id,
@@ -11,6 +11,20 @@ const note = (id: string, fields: Partial<Note>): Note => ({
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   ...fields,
+})
+
+it('shows where a word is, only when the heading does not', () => {
+  const long = note('a', { body: 'Viagem\num dois três quatro cinco seis levar o Pão, e mais coisas' })
+  expect(findExcerpt(long, 'viagem pao')).toEqual({ before: '… quatro cinco seis levar o', match: 'Pão,', after: 'e mais coisas' })
+  expect(findExcerpt(long, 'viagem')).toBeNull()
+  expect(findExcerpt(long, ' ')).toBeNull()
+  expect(findExcerpt(note('b', { body: 'x', tags: ['Casa'] }), 'casa')).toBeNull()
+  expect(findExcerpt(note('c', { title: 'T', body: 'leite e ovos' }), 'leite')).toEqual({ before: '', match: 'leite', after: 'e ovos' })
+})
+
+it('joins title and text to send', () => {
+  expect(noteText({ title: ' Lista ', body: 'leite\novos\n' })).toBe('Lista\n\nleite\novos')
+  expect(noteText({ title: '', body: 'só texto' })).toBe('só texto')
 })
 
 describe('searchNotes', () => {
@@ -107,7 +121,8 @@ describe('stored notes', () => {
     const undo = await deleteNote(created.id)
     expect(await listNotes()).toEqual([])
     expect(await listEvents()).toEqual([])
-    await undo()
+    expect(await deleteNote(created.id)).toBeNull()
+    await undo!()
     expect(await listNotes()).toEqual([created])
     expect(await listEvents()).toEqual(events)
   })
