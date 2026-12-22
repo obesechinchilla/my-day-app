@@ -188,3 +188,20 @@ it('finds foods by any words, own foods first', () => {
   // Same food and calories, typed by hand: the macros of the list are kept.
   expect(findFoods('arroz', [{ ...own[0]!, kcalPer100g: 128 }], 1)).toMatchObject([{ name: 'Arroz branco cozido', macrosPer100g: { carbs: 28.1 } }])
 })
+
+it('puts raw foods first when cooking, even before a cooked one eaten before', () => {
+  const eaten = [{ name: 'Arroz branco cozido', kcalPer100g: 128, macrosPer100g: null }]
+  expect(findFoods('arroz', eaten, 3, true).map((f) => f.name)).toEqual(['Arroz branco cru', 'Arroz integral cru', 'Arroz branco cozido'])
+  expect(findFoods('arroz', eaten, 1)[0]?.name).toBe('Arroz branco cozido')
+})
+
+it('finds foods by everyday names', () => {
+  const names = (text: string) => findFoods(text, [], 4).map((f) => f.name)
+  expect(names('Strogonoff de frango')).toEqual(['Estrogonofe de frango'])
+  expect(names('filé de frango grelhado')).toEqual(['Peito de frango grelhado'])
+  expect(names('bife grelhado')).toContain('Patinho grelhado')
+  expect(names('peixe')).toHaveLength(4)
+  expect(names('aipim frito')).toEqual([])
+  // Every listed name of a synonym exists.
+  for (const text of ['strogonoff', 'bife', 'macaxeira', 'jerimum', 'mexerica', 'bergamota', 'muçarela', 'pão de sal', 'cacetinho', 'coca-cola', 'espaguete']) expect(names(text)).not.toEqual([])
+})

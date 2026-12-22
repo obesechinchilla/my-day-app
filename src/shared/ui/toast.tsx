@@ -6,17 +6,19 @@ interface Toast {
   message: string
   undo?: () => unknown
   waits?: boolean
+  group?: string
   at: number
 }
 
 const store = createStore<Toast[]>([])
 let nextId = 1
 
-/** Short message near the bottom. With `undo`, shows "Desfazer" for longer. With `waits`, also stays until an open panel closes. */
-export function showToast(message: string, options: { undo?: () => unknown; waits?: boolean } = {}) {
+/** Short message near the bottom. With `undo`, shows "Desfazer" for longer. With `waits`, also stays until an open panel closes.
+ * A message takes the place of the earlier one of its `group`, for quick repeated actions that can also be undone on screen. */
+export function showToast(message: string, options: { undo?: () => unknown; waits?: boolean; group?: string } = {}) {
   // One earlier message stays while it still offers an undo, so a new action never takes it away.
-  const kept = store.get().filter((t) => t.undo).slice(-1)
-  store.set([...kept, { id: nextId++, message, undo: options.undo, waits: options.waits, at: Date.now() }])
+  const kept = store.get().filter((t) => t.undo && !(options.group && t.group === options.group)).slice(-1)
+  store.set([...kept, { id: nextId++, message, ...options, at: Date.now() }])
 }
 
 /** For when an earlier undo no longer makes sense, e.g. after saving or replacing everything. */

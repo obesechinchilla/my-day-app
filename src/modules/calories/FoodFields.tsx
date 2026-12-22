@@ -85,6 +85,8 @@ export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: Wei
         <TextField
           ref={gramsRef}
           label="Peso (g)"
+          // Room for the name of the food above, see focusWeight.
+          className="scroll-mt-20"
           inputMode="decimal"
           enterKeyHint="done"
           value={text.grams}

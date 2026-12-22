@@ -6,7 +6,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, IconButton, PencilIcon, ProgressBar, showToast, TONES, TrashIcon, WaterIcon } from '@/shared/ui'
 import { GoalSheet } from './GoalSheet'
 import { registerWater } from './registerWater'
-import { deleteWater, formatWater, getWaterGoal, listWater, MAX_WATER_GOAL_ML, parseMl, setWaterGoal, totalWater, WATER_PORTIONS } from './water'
+import { deleteWater, formatWater, getWaterGoal, listWater, MAX_WATER_GOAL_ML, MIN_WATER_GOAL_ML, parseWaterGoal, setWaterGoal, totalWater, WATER_PORTIONS } from './water'
 import { WaterSheet } from './WaterSheet'
 
 export function WaterSection({ day }: { day: Day }) {
@@ -95,8 +95,8 @@ export function WaterSection({ day }: { day: Day }) {
           title="Meta diária de água"
           label="Meta (ml)"
           goal={goal ?? null}
-          parse={(text) => parseMl(text, MAX_WATER_GOAL_ML)}
-          invalidMessage={`Digite um número de 1 a ${formatNumber(MAX_WATER_GOAL_ML)}.`}
+          parse={parseWaterGoal}
+          invalidMessage={`Digite em ml, de ${MIN_WATER_GOAL_ML} a ${formatNumber(MAX_WATER_GOAL_ML)}. Ex.: 2000 para 2 litros.`}
           save={setWaterGoal}
           onClose={() => setEditingGoal(false)}
         />

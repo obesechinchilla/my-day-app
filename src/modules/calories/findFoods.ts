@@ -1,19 +1,21 @@
 import { normalize } from '@/shared/lib/text'
 import type { Food } from './data'
 import { EVERYDAY, FOODS } from './foods'
+import { withSynonyms } from './foodSynonyms'
 
 /**
  * Foods with every typed word, in any order. The user's own come first and replace a listed one of the same name;
  * then an exact name, everyday foods and names that begin with the text.
- * Raw foods go after the cooked ones, or before them with `preferRaw`, for cooking.
+ * Raw foods go after the cooked ones. With `preferRaw`, for cooking, they go before everything else, even the user's own:
+ * a cooked food eaten before would give the wrong calories for what goes in the pan.
  */
 export function findFoods(text: string, own: Food[], limit: number, preferRaw = false): Food[] {
   const typed = normalize(text)
-  const words = typed.split(/\s+/).filter(Boolean)
-  if (!words.length) return []
+  if (!typed) return []
+  const searches = withSynonyms(typed).map((text) => text.split(/\s+/))
   const rawRank = (original: string, name: string) => {
     if (!/\bcrua?$/.test(name)) return 0
-    if (preferRaw) return 4
+    if (preferRaw) return 5
     return EVERYDAY.has(original) ? 0 : -2
   }
   const rank = ({ food, name }: { food: Food; name: string }) =>
@@ -21,7 +23,7 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
   const matching = (foods: Food[]) =>
     foods
       .map((food) => ({ food, name: normalize(food.name) }))
-      .filter(({ name }) => words.every((word) => name.includes(word)))
+      .filter(({ name }) => searches.some((words) => words.every((word) => name.includes(word))))
       .sort((a, b) => rank(b) - rank(a))
   const mine = matching(own).map((mine) => {
     if (mine.food.macrosPer100g) return mine
@@ -30,5 +32,8 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
     return listed ? { ...mine, food: listed } : mine
   })
   const names = new Set(mine.map(({ name }) => name))
-  return [...mine, ...matching(FOODS).filter(({ name }) => !names.has(name))].slice(0, limit).map(({ food }) => food)
+  const found = [...mine, ...matching(FOODS).filter(({ name }) => !names.has(name))]
+  // The sort keeps the order of equals, so the user's own still come first among them.
+  if (preferRaw) found.sort((a, b) => rank(b) - rank(a))
+  return found.slice(0, limit).map(({ food }) => food)
 }

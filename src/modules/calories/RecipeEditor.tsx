@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { Recipe, RecipeIngredient } from '@/shared/db'
 import { newId } from '@/shared/lib/id'
 import { navigate } from '@/shared/lib/router'
@@ -7,6 +8,7 @@ import { forgetDraft, useDraft } from '@/shared/lib/useDraft'
 import { Button, clearToasts, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { kcalByWeight } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError, type FoodText } from './FoodFields'
+import { focusWeight } from './focusWeight'
 import { PortionTotals } from './PortionTotals'
 import { blankRecipe, draftPortion, MAX_RECIPE_GRAMS, saveRecipe, toRecipeDraft, type RecipeErrors } from './recipes'
 import { formatGrams } from './shopping'
@@ -259,8 +261,9 @@ function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSh
             text={text}
             preferRaw
             onPick={(food) => {
-              change(food)
-              gramsField.current?.focus()
+              // The list goes away first, or the field would be scrolled to where it no longer is.
+              flushSync(() => change(food))
+              focusWeight(gramsField.current)
             }}
           />
         </div>

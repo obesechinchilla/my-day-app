@@ -20,6 +20,14 @@ export function parseMl(text: string, max = MAX_WATER_ML): number | null {
   return ml < 1 || ml > max ? null : ml
 }
 
+/** Less than this was surely typed in litres. */
+export const MIN_WATER_GOAL_ML = 100
+
+export function parseWaterGoal(text: string): number | null {
+  const ml = parseMl(text, MAX_WATER_GOAL_ML)
+  return ml !== null && ml >= MIN_WATER_GOAL_ML ? ml : null
+}
+
 /** "750 ml", "1,25 L". */
 export const formatWater = (ml: number): string => (ml < 1000 ? `${ml} ml` : `${formatNumber(ml / 1000)} L`)
 

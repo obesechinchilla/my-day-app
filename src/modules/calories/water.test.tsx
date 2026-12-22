@@ -5,7 +5,7 @@ import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
 import { TodaySummary } from './TodaySummary'
-import { addWater, deleteWater, formatWater, getWaterGoal, lastWaterMl, listWater, parseMl, setWaterGoal, totalWater } from './water'
+import { addWater, deleteWater, formatWater, getWaterGoal, lastWaterMl, listWater, parseMl, parseWaterGoal, setWaterGoal, totalWater } from './water'
 import { WaterSection } from './WaterSection'
 
 /** The text of a whole line, even when part of it is only for screen readers. */
@@ -99,4 +99,9 @@ it('sets, shows, changes and removes the goal', async () => {
   expect(await button('Definir meta de água')).toBeVisible()
   expect(await getWaterGoal()).toBeNull()
   await expect(setWaterGoal(0)).rejects.toThrow(RangeError)
+})
+
+it('takes "2" for the goal as litres typed by mistake', () => {
+  expect(parseWaterGoal('2')).toBeNull()
+  expect(parseWaterGoal('2.000')).toBe(2000)
 })

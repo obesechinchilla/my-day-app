@@ -15,6 +15,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 window.scrollTo = () => {}
+Element.prototype.scrollIntoView ??= () => {}
 
 beforeEach(async () => {
   localStorage.clear()

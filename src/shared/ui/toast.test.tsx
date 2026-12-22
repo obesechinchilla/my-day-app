@@ -76,3 +76,12 @@ it('keeps an important message until the open panel closes', () => {
   wait(3000)
   expect(screen.queryByText('Descanso concluído')).not.toBeInTheDocument()
 })
+
+it('shows one message of a group at a time, and leaves the others', () => {
+  render(<ToastHost />)
+  act(() => showToast('500 ml', { undo: () => {}, group: 'water' }))
+  act(() => showToast('300 ml', { undo: () => {}, group: 'water' }))
+  expect(screen.queryByText('500 ml')).not.toBeInTheDocument()
+  act(() => showToast('Nota excluída', { undo: () => {} }))
+  expect(screen.getByText('300 ml')).toBeInTheDocument()
+})

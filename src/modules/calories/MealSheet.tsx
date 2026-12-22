@@ -9,6 +9,8 @@ import { useToday } from '@/shared/lib/useToday'
 import { Button, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, parseKcal, recentMeals, updateMeal } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
+import { focusWeight } from './focusWeight'
+import { showMealSaved } from './feedback'
 import { MacroList } from './MacroList'
 
 const MODES = [[false, 'Total'], [true, 'Por peso']] as const
@@ -84,8 +86,10 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
       const input = { name: draft.name, kcal: kcal ?? 0, weight: draft.byWeight ? weight : null, time: draft.time || openedAt }
       const moved = meal && isDay(draft.day) && draft.day <= today && draft.day !== meal.day ? draft.day : undefined
       if (meal) await updateMeal(meal.id, input, moved)
-      else await addMeal(day, input)
+      const added = meal ? null : await addMeal(day, input)
       finish()
+      // The new row may be out of sight, and after some meals there is no XP to show that it was saved.
+      if (added) showMealSaved(draft.name.trim() || 'Refeição', day, { mealId: added, left: null })
       if (moved) showToast(`Refeição passada para ${formatDay(moved, today).toLowerCase()}`)
     } finally {
       saving.current = false
@@ -171,9 +175,12 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             <FoodSuggestions
               text={draft}
               onPick={(food) => {
-                setDraft({ ...draft, ...food })
-                setError(null)
-                gramsField.current?.focus()
+                // The list goes away first, or the field would be scrolled to where it no longer is.
+                flushSync(() => {
+                  setDraft({ ...draft, ...food })
+                  setError(null)
+                })
+                focusWeight(gramsField.current)
               }}
             />
           )}
