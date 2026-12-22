@@ -1,0 +1,71 @@
+import { db, type Recipe, type ShoppingItem } from '@/shared/db'
+import { nowIso } from '@/shared/lib/dates'
+import { newId } from '@/shared/lib/id'
+import { formatNumber, normalize } from '@/shared/lib/text'
+
+/** "800 g", "1,5 kg". */
+export const formatGrams = (grams: number): string => (grams < 1000 ? `${formatNumber(grams)} g` : `${formatNumber(grams / 1000)} kg`)
+
+/** What is still to buy first, each part in the order it was added. */
+export async function listShopping(): Promise<ShoppingItem[]> {
+  const items = await db.shoppingItems.toArray()
+  return items.sort(
+    (a, b) => Number(a.checkedAt !== null) - Number(b.checkedAt !== null) || a.createdAt.localeCompare(b.createdAt) || a.name.localeCompare(b.name, 'pt-BR'),
+  )
+}
+
+/** Undoes only what was added, so items written or checked in the meantime stay. */
+const removeAdded = (added: ShoppingItem[], before: Map<string, ShoppingItem>) => () =>
+  db.transaction('rw', db.shoppingItems, async () => {
+    for (const { id } of added) {
+      const old = before.get(id)
+      if (old) await db.shoppingItems.update(id, { grams: old.grams })
+      else await db.shoppingItems.delete(id)
+    }
+  })
+
+/** Adds weights to what is already to buy with the same name. Returns the undo. */
+export async function addToShopping(entries: { name: string; grams: number | null }[]): Promise<() => Promise<void>> {
+  return db.transaction('rw', db.shoppingItems, async () => {
+    const before = await db.shoppingItems.toArray()
+    const open = new Map(before.filter((i) => i.checkedAt === null).map((i) => [normalize(i.name), i]))
+    const added = new Map<string, ShoppingItem>()
+    for (const { name, grams } of entries) {
+      const key = normalize(name)
+      if (!key) continue
+      const item = open.get(key) ?? { id: newId(), name: name.trim(), grams: null, checkedAt: null, createdAt: nowIso() }
+      const sum = grams === null ? item.grams : Math.round(((item.grams ?? 0) + grams) * 10) / 10
+      const next = { ...item, grams: sum }
+      open.set(key, next)
+      added.set(key, next)
+    }
+    await db.shoppingItems.bulkPut([...added.values()])
+    return removeAdded([...added.values()], new Map(before.map((i) => [i.id, i])))
+  })
+}
+
+/** `times` is how many times each recipe will be made. */
+export const addRecipesToShopping = (choices: { recipe: Recipe; times: number }[]) =>
+  addToShopping(choices.flatMap(({ recipe, times }) => recipe.ingredients.map((i) => ({ name: i.name, grams: i.grams * times }))))
+
+export async function setChecked(id: string, checked: boolean): Promise<void> {
+  await db.shoppingItems.update(id, { checkedAt: checked ? nowIso() : null })
+}
+
+export async function deleteShoppingItem(id: string): Promise<() => Promise<void>> {
+  const item = await db.shoppingItems.get(id)
+  await db.shoppingItems.delete(id)
+  return async () => {
+    if (item) await db.shoppingItems.put(item)
+  }
+}
+
+export async function clearChecked(): Promise<() => Promise<void>> {
+  return db.transaction('rw', db.shoppingItems, async () => {
+    const checked = (await db.shoppingItems.toArray()).filter((i) => i.checkedAt !== null)
+    await db.shoppingItems.bulkDelete(checked.map((i) => i.id))
+    return async () => {
+      await db.shoppingItems.bulkPut(checked)
+    }
+  })
+}

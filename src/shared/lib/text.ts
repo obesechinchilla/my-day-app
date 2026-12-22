@@ -17,3 +17,6 @@ export function parseDecimal(text: string): number | null {
   if (!/^\d+(\.\d*)?$|^\.\d+$/.test(clean)) return null
   return Number(clean)
 }
+
+/** Text for a number field, with the decimal comma and no thousands separator. */
+export const decimalText = (value: number): string => String(value).replace('.', ',')

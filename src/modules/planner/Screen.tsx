@@ -1,15 +1,17 @@
 import { useState, type ReactNode } from 'react'
-import type { Task } from '@/shared/db'
+import type { Task, TaskRepeat } from '@/shared/db'
 import { addDays, formatDay, isDay, type Day } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, showToast } from '@/shared/ui'
+import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, RepeatIcon, showToast } from '@/shared/ui'
 import { AddTask } from './AddTask'
-import { listOverdue, listTasks, moveTasks } from './data'
+import { listOverdue, moveTasks } from './data'
 import { EditTask } from './EditTask'
+import { repeatText } from './repeats'
 import { TaskCheck } from './TaskCheck'
+import { useDayPlan } from './useDayPlan'
 
 /** Where the quick move of an open task goes, depending on the day on screen. */
 function quickMove(day: Day, today: Day) {
@@ -42,19 +44,32 @@ function OverdueBlock({ today }: { today: Day }) {
   )
 }
 
-function TaskRow({ task, onEdit, children }: { task: Task; onEdit: () => void; children?: ReactNode }) {
+interface TaskRowProps {
+  task: Task
+  repeat?: TaskRepeat
+  onEdit: () => void
+  children?: ReactNode
+}
+
+function TaskRow({ task, repeat, onEdit, children }: TaskRowProps) {
+  const label = [`Editar ${task.title}`, task.time, repeat && repeatText(repeat.weekdays)].filter(Boolean).join(', ')
   return (
     <li className="flex items-center px-1">
       <TaskCheck task={task} />
       <button
         type="button"
-        aria-label={`Editar ${task.title}${task.time ? `, ${task.time}` : ''}`}
+        aria-label={label}
         aria-haspopup="dialog"
         onClick={onEdit}
         className="min-h-14 min-w-0 flex-1 px-1 py-2 text-left"
       >
         <span className={`block break-words ${task.completedAt ? 'text-muted line-through' : 'font-medium'}`}>{task.title}</span>
-        {task.time && <span className="text-planner-ink block text-sm font-semibold tabular-nums">{task.time}</span>}
+        {(task.time || repeat) && (
+          <span className="text-planner-ink flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+            {task.time && <span>{task.time}</span>}
+            {repeat && <RepeatIcon size={16} />}
+          </span>
+        )}
       </button>
       {children}
     </li>
@@ -66,9 +81,10 @@ const LIST = 'bg-surface rounded-card divide-line divide-y'
 export function Screen({ path }: { path: string[] }) {
   const today = useToday()
   const day = isDay(path[0]) ? path[0] : today
-  const tasks = useLiveQuery(() => listTasks(day), day)
-  const [editing, setEditing] = useState<Task | null>(null)
+  const { tasks, repeats } = useDayPlan(day, today) ?? {}
+  const [editing, setEditing] = useState<{ task: Task; repeat?: TaskRepeat } | null>(null)
 
+  const repeatOf = (task: Task) => (task.repeatId ? repeats?.get(task.repeatId) : undefined)
   const quick = quickMove(day, today)
   const open = tasks?.filter((t) => !t.completedAt) ?? []
   const done = tasks?.filter((t) => t.completedAt) ?? []
@@ -93,7 +109,7 @@ export function Screen({ path }: { path: string[] }) {
       {open.length > 0 && (
         <ul aria-label="Tarefas em aberto" className={LIST}>
           {open.map((task) => (
-            <TaskRow key={task.id} task={task} onEdit={() => setEditing(task)}>
+            <TaskRow key={task.id} task={task} repeat={repeatOf(task)} onEdit={() => setEditing({ task, repeat: repeatOf(task) })}>
               <button
                 type="button"
                 aria-label={`${quick.label}: ${task.title}`}
@@ -112,13 +128,13 @@ export function Screen({ path }: { path: string[] }) {
           <h2 className="text-muted mb-2 px-1 text-sm font-bold">Concluídas ({done.length})</h2>
           <ul aria-label="Tarefas concluídas" className={LIST}>
             {done.map((task) => (
-              <TaskRow key={task.id} task={task} onEdit={() => setEditing(task)} />
+              <TaskRow key={task.id} task={task} repeat={repeatOf(task)} onEdit={() => setEditing({ task, repeat: repeatOf(task) })} />
             ))}
           </ul>
         </section>
       )}
 
-      {editing && <EditTask task={editing} today={today} onClose={() => setEditing(null)} />}
+      {editing && <EditTask {...editing} today={today} onClose={() => setEditing(null)} />}
     </div>
   )
 }

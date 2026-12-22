@@ -46,7 +46,18 @@ export function HomeScreen() {
           Nova ficha
         </Button>
       </section>
-      {finished.length > 0 && <History sessions={finished} />}
+      {finished.length > 0 && (
+        <>
+          <Link
+            to="/academia/historico"
+            className="bg-surface rounded-card mt-8 flex min-h-14 items-center gap-3 px-4 py-2 font-semibold"
+          >
+            <span className="min-w-0 flex-1">Evolução das cargas</span>
+            <ChevronRightIcon size={18} />
+          </Link>
+          <History sessions={finished} />
+        </>
+      )}
     </>
   )
 }

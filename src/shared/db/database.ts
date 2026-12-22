@@ -1,10 +1,30 @@
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { BASE_INDEXES, MIGRATIONS, type Dump, type Migration } from './migrations'
-import type { Meal, Note, Setting, Task, WaterEntry, WorkoutPlan, WorkoutSession, XpEvent } from './tables'
+import type {
+  Batch,
+  Meal,
+  Note,
+  Recipe,
+  Setting,
+  ShoppingItem,
+  Task,
+  TaskRepeat,
+  WaterEntry,
+  WorkoutPlan,
+  WorkoutSession,
+  XpEvent,
+} from './tables'
 
-async function upgrade(tx: Transaction, migration: Migration) {
+/** Tables that exist at `version`. When several versions are skipped, the transaction also names later ones. */
+function tablesAt(version: number, migrations: Migration[]): string[] {
+  const indexes: Record<string, string | null> = { ...BASE_INDEXES }
+  for (const m of migrations) if (m.version <= version) Object.assign(indexes, m.indexes)
+  return Object.keys(indexes).filter((name) => indexes[name] !== null)
+}
+
+async function upgrade(tx: Transaction, migration: Migration, migrations: Migration[]) {
   if (!migration.migrate) return
-  const names = tx.storeNames
+  const names = tablesAt(migration.version, migrations)
   const dump: Dump = {}
   for (const name of names) dump[name] = await tx.table(name).toArray()
   const next = migration.migrate(structuredClone(dump))
@@ -16,6 +36,10 @@ async function upgrade(tx: Transaction, migration: Migration) {
 
 export class AppDatabase extends Dexie {
   declare tasks: Table<Task, string>
+  declare taskRepeats: Table<TaskRepeat, string>
+  declare recipes: Table<Recipe, string>
+  declare batches: Table<Batch, string>
+  declare shoppingItems: Table<ShoppingItem, string>
   declare meals: Table<Meal, string>
   declare water: Table<WaterEntry, string>
   declare workoutPlans: Table<WorkoutPlan, string>
@@ -30,7 +54,7 @@ export class AppDatabase extends Dexie {
     for (const migration of migrations) {
       this.version(migration.version)
         .stores(migration.indexes ?? {})
-        .upgrade((tx) => upgrade(tx, migration))
+        .upgrade((tx) => upgrade(tx, migration, migrations))
     }
   }
 }

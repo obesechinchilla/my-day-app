@@ -1,26 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { Macros, Meal } from '@/shared/db'
 import { nowTime, type Day } from '@/shared/lib/dates'
-import { formatNumber, normalize } from '@/shared/lib/text'
+import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
-import {
-  addMeal,
-  deleteMeal,
-  kcalByWeight,
-  macrosByWeight,
-  MAX_GRAMS,
-  MAX_KCAL,
-  MAX_KCAL_PER_100G,
-  parseGrams,
-  parseKcal,
-  parseKcalPer100g,
-  recentFoods,
-  recentMeals,
-  updateMeal,
-} from './data'
-import { findFoods } from './findFoods'
+import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, parseKcal, recentMeals, updateMeal } from './data'
+import { FoodSource, FoodSuggestions, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { MacroList } from './MacroList'
 
 const MODES = [[false, 'Total'], [true, 'Por peso']] as const
@@ -32,9 +18,6 @@ interface MealSheetProps {
   meal?: Meal
   onClose: () => void
 }
-
-/** Same decimal separator the user types. */
-const decimalText = (value: number) => String(value).replace('.', ',')
 
 export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   // An empty time means "not changed", so an old draft never brings back an old hour.
@@ -52,20 +35,17 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   // Drafts written by earlier versions have fewer fields.
   const draft = { ...initial, ...stored }
   const [openedAt] = useState(nowTime)
-  const [error, setError] = useState<{ field: 'kcal' | 'grams' | 'per100'; message: string } | null>(null)
-  const errorIn = (field: string) => (error?.field === field ? error.message : null)
+  const [error, setError] = useState<FoodError | { field: 'kcal'; message: string } | null>(null)
   const kcalField = useRef<HTMLInputElement>(null)
   const gramsField = useRef<HTMLInputElement>(null)
   const per100Field = useRef<HTMLInputElement>(null)
   const saving = useRef(false)
 
-  const grams = parseGrams(draft.grams)
-  const kcalPer100g = parseKcalPer100g(draft.per100)
-  const weight = grams === null || kcalPer100g === null ? null : { grams, kcalPer100g, macrosPer100g: draft.macros }
+  const read = readWeight(draft)
+  const weight = 'weight' in read ? read.weight : null
   const macros = weight && macrosByWeight(weight)
 
   const recent = useLiveQuery(() => recentMeals(50)) ?? []
-  const ownFoods = useLiveQuery(() => recentFoods(50)) ?? []
   const typed = normalize(draft.name)
   const suggestions =
     meal || !typed
@@ -73,10 +53,6 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
       : recent
           .filter((m) => normalize(m.name).includes(typed) && !(normalize(m.name) === typed && String(m.kcal) === draft.kcal))
           .slice(0, 3)
-  const foodSuggestions = findFoods(draft.name, ownFoods, 4)
-  // Once a food is chosen, the list gives its space to the weight.
-  const chosen = foodSuggestions.some((f) => normalize(f.name) === typed && f.kcalPer100g === kcalPer100g)
-
   function finish() {
     clearDraft(initial)
     onClose()
@@ -86,13 +62,9 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
     event.preventDefault()
     if (saving.current) return
     const kcal = parseKcal(draft.kcal)
-    if (draft.byWeight && grams === null) {
-      setError({ field: 'grams', message: `Digite o peso, até ${formatNumber(MAX_GRAMS)} g.` })
-      return gramsField.current?.focus()
-    }
-    if (draft.byWeight && kcalPer100g === null) {
-      setError({ field: 'per100', message: `Digite de 0 a ${formatNumber(MAX_KCAL_PER_100G)}.` })
-      return per100Field.current?.focus()
+    if (draft.byWeight && 'error' in read) {
+      setError(read.error)
+      return (read.error.field === 'grams' ? gramsField : per100Field).current?.focus()
     }
     if (!draft.byWeight && kcal === null) {
       setError({ field: 'kcal', message: `Digite as calorias, de 0 a ${formatNumber(MAX_KCAL)}.` })
@@ -149,25 +121,15 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
-          {draft.byWeight && !chosen && foodSuggestions.length > 0 && (
-            <ul aria-label="Alimentos parecidos" className="mt-2 grid gap-1">
-              {foodSuggestions.map((food) => (
-                <li key={food.name}>
-                  <button
-                    type="button"
-                    className="bg-surface flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left"
-                    onClick={() => {
-                      setDraft({ ...draft, name: food.name, per100: decimalText(food.kcalPer100g), macros: food.macrosPer100g })
-                      setError(null)
-                      gramsField.current?.focus()
-                    }}
-                  >
-                    <span className="min-w-0 break-words">{food.name}</span>
-                    <span className="text-muted shrink-0 text-sm tabular-nums">{formatNumber(food.kcalPer100g)} kcal</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {draft.byWeight && (
+            <FoodSuggestions
+              text={draft}
+              onPick={(food) => {
+                setDraft({ ...draft, ...food })
+                setError(null)
+                gramsField.current?.focus()
+              }}
+            />
           )}
           {!draft.byWeight && suggestions.length > 0 && (
             <ul aria-label="Refeições recentes parecidas" className="mt-2 grid gap-1">
@@ -191,34 +153,16 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
           )}
         </div>
         {draft.byWeight && (
-          <div className="grid grid-cols-2 items-start gap-3">
-            <TextField
-              ref={gramsField}
-              label="Peso (g)"
-              inputMode="decimal"
-              enterKeyHint="done"
-              value={draft.grams}
-              error={errorIn('grams')}
-              onChange={(e) => {
-                setDraft({ ...draft, grams: e.target.value })
-                setError(null)
-              }}
-            />
-            <TextField
-              ref={per100Field}
-              label="kcal em 100 g"
-              hint="Da lista ou do rótulo"
-              inputMode="decimal"
-              enterKeyHint="done"
-              value={draft.per100}
-              error={errorIn('per100')}
-              onChange={(e) => {
-                // Other calories mean another food, so the macros no longer apply.
-                setDraft({ ...draft, per100: e.target.value, macros: null })
-                setError(null)
-              }}
-            />
-          </div>
+          <WeightFields
+            text={draft}
+            error={error?.field === 'kcal' ? null : error}
+            gramsRef={gramsField}
+            per100Ref={per100Field}
+            onChange={(patch) => {
+              setDraft({ ...draft, ...patch })
+              setError(null)
+            }}
+          />
         )}
         <div className="grid grid-cols-2 items-start gap-3">
           {draft.byWeight ? (
@@ -235,7 +179,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
               inputMode="numeric"
               enterKeyHint="done"
               value={draft.kcal}
-              error={errorIn('kcal')}
+              error={error?.field === 'kcal' ? error.message : null}
               onChange={(e) => {
                 setDraft({ ...draft, kcal: e.target.value })
                 setError(null)
@@ -251,11 +195,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
         </div>
         {draft.byWeight && macros && <MacroList macros={macros} label="Macros calculados" />}
         <Button type="submit">Salvar</Button>
-        {draft.byWeight && (
-          <p className="text-muted text-sm">
-            Lista de alimentos: TACO, 4ª edição (NEPA/UNICAMP, 2011) e USDA. Os valores variam com a marca e o preparo.
-          </p>
-        )}
+        {draft.byWeight && <FoodSource />}
         {meal && (
           <Button variant="ghost" icon={TrashIcon} onClick={() => remove(meal.id)}>
             Excluir refeição

@@ -1,0 +1,97 @@
+import { type Ref } from 'react'
+import type { FoodWeight, Macros } from '@/shared/db'
+import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { TextField } from '@/shared/ui'
+import { MAX_GRAMS, MAX_KCAL_PER_100G, parseGrams, parseKcalPer100g, recentFoods, type Food } from './data'
+import { findFoods } from './findFoods'
+
+/** A food being typed. `macros` come with a food of the list. */
+export interface FoodText {
+  name: string
+  grams: string
+  per100: string
+  macros: Macros | null
+}
+
+export interface FoodError {
+  field: 'grams' | 'per100'
+  message: string
+}
+
+/** The weight typed, or the first thing to fix. */
+export function readWeight({ grams, per100, macros }: FoodText, maxGrams = MAX_GRAMS): { weight: FoodWeight } | { error: FoodError } {
+  const g = parseGrams(grams, maxGrams)
+  if (g === null) return { error: { field: 'grams', message: `Digite o peso, até ${formatNumber(maxGrams)} g.` } }
+  const kcalPer100g = parseKcalPer100g(per100)
+  if (kcalPer100g === null) return { error: { field: 'per100', message: `Digite de 0 a ${formatNumber(MAX_KCAL_PER_100G)}.` } }
+  return { weight: { grams: g, kcalPer100g, macrosPer100g: macros } }
+}
+
+/** Foods that match the name. Hides once one is chosen, giving the space to the weight. */
+export function FoodSuggestions({ text, preferRaw, onPick }: { text: FoodText; preferRaw?: boolean; onPick: (food: Pick<FoodText, 'name' | 'per100' | 'macros'>) => void }) {
+  const own = useLiveQuery(() => recentFoods(50)) ?? []
+  const foods = findFoods(text.name, own, 5, preferRaw)
+  const chosen = foods.some((f) => normalize(f.name) === normalize(text.name) && decimalText(f.kcalPer100g) === text.per100)
+  if (chosen || !foods.length) return null
+  return (
+    <ul aria-label="Alimentos parecidos" className="mt-2 grid gap-1">
+      {foods.map((food: Food) => (
+        <li key={food.name}>
+          <button
+            type="button"
+            className="bg-surface flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left"
+            onClick={() => onPick({ name: food.name, per100: decimalText(food.kcalPer100g), macros: food.macrosPer100g })}
+          >
+            <span className="min-w-0 break-words">{food.name}</span>
+            <span className="text-muted shrink-0 text-sm tabular-nums">{formatNumber(food.kcalPer100g)} kcal</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+interface WeightFieldsProps {
+  text: FoodText
+  error: FoodError | null
+  gramsRef: Ref<HTMLInputElement>
+  per100Ref: Ref<HTMLInputElement>
+  onChange: (patch: Partial<FoodText>) => void
+}
+
+export function WeightFields({ text, error, gramsRef, per100Ref, onChange }: WeightFieldsProps) {
+  const errorIn = (field: FoodError['field']) => (error?.field === field ? error.message : null)
+  return (
+    <div className="grid grid-cols-2 items-start gap-3">
+      <TextField
+        ref={gramsRef}
+        label="Peso (g)"
+        inputMode="decimal"
+        enterKeyHint="done"
+        value={text.grams}
+        error={errorIn('grams')}
+        onChange={(e) => onChange({ grams: e.target.value })}
+      />
+      <TextField
+        ref={per100Ref}
+        label="kcal em 100 g"
+        hint="Da lista ou do rótulo"
+        inputMode="decimal"
+        enterKeyHint="done"
+        value={text.per100}
+        error={errorIn('per100')}
+        // Other calories mean another food, so the macros no longer apply.
+        onChange={(e) => onChange({ per100: e.target.value, macros: null })}
+      />
+    </div>
+  )
+}
+
+export function FoodSource() {
+  return (
+    <p className="text-muted text-sm">
+      Lista de alimentos: TACO, 4ª edição (NEPA/UNICAMP, 2011) e USDA. Os valores variam com a marca e o preparo.
+    </p>
+  )
+}

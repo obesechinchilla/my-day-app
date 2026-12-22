@@ -5,6 +5,7 @@ import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
 import type { AppModule } from '@/shared/module'
 import { ChevronRightIcon, ProgressBar, SettingsIcon, TONES } from '@/shared/ui'
+import { BackupReminder } from './BackupReminder'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
 import { WeekDots } from './WeekDots'
@@ -93,6 +94,7 @@ export function TodayScreen() {
           ))}
         </div>
       </div>
+      <BackupReminder />
     </>
   )
 }

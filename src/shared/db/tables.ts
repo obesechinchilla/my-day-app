@@ -9,6 +9,23 @@ export interface Task {
   /** `HH:MM` or null when the task has no time. */
   time: string | null
   completedAt: string | null
+  /** Rule that created the task; null for a single task. */
+  repeatId: string | null
+  createdAt: string
+}
+
+/** A task that comes back on some days of the week. Each day gets its own `Task`. */
+export interface TaskRepeat {
+  id: string
+  title: string
+  time: string | null
+  /** 0 is Sunday, as in `Date.getDay()`. */
+  weekdays: number[]
+  startDay: Day
+  /** Last day, included; null while it goes on. */
+  endDay: Day | null
+  /** Days whose task was deleted, so it is not created again. */
+  skippedDays: Day[]
   createdAt: string
 }
 
@@ -33,8 +50,52 @@ export interface Meal {
   kcal: number
   /** How `kcal` was calculated; null when it was typed directly. */
   weight: FoodWeight | null
+  /** Prepared batch this portion came from. */
+  batchId: string | null
   day: Day
   time: string
+  createdAt: string
+}
+
+export interface RecipeIngredient {
+  id: string
+  name: string
+  grams: number
+  kcalPer100g: number
+  macrosPer100g: Macros | null
+}
+
+export interface Recipe {
+  id: string
+  name: string
+  ingredients: RecipeIngredient[]
+  servings: number
+  /** Weight of the finished food; null when it was not weighed. */
+  cookedGrams: number | null
+  instructions: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Portions prepared in advance. The ones left are `servings` minus the meals with its id. */
+export interface Batch {
+  id: string
+  recipeId: string
+  /** Copied, with the portion, so changing the recipe does not change what is in the fridge. */
+  name: string
+  day: Day
+  servings: number
+  portion: FoodWeight
+  /** Set when the user closes it before eating every portion. */
+  finishedAt: string | null
+  createdAt: string
+}
+
+export interface ShoppingItem {
+  id: string
+  name: string
+  grams: number | null
+  checkedAt: string | null
   createdAt: string
 }
 
@@ -128,8 +189,12 @@ const instant: Check = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(
 const id: Check = (v) => typeof v === 'string' && v.length > 0
 const nullable = (check: Check): Check => (v) => v === null || check(v)
 const list = (check: Check): Check => (v) => Array.isArray(v) && v.every(check)
+const macros: Check = (v) => shape({ carbs: num, protein: num, fat: num })(v)
 const shape = (fields: Record<string, Check>): Check => (v) =>
   typeof v === 'object' && v !== null && Object.entries(fields).every(([k, check]) => check((v as Row)[k]))
+
+const foodWeight = shape({ grams: num, kcalPer100g: num, macrosPer100g: nullable(macros) })
+const weekday: Check = (v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6
 
 /* ---------- Tables: a new module declares its own here ---------- */
 
@@ -141,12 +206,63 @@ export interface TableDef {
 
 export const TABLES = {
   tasks: {
-    indexes: 'id, day',
-    isValid: shape({ id, title: str, day: isDay, time: nullable(time), completedAt: nullable(instant), createdAt: instant }),
+    indexes: 'id, day, repeatId',
+    isValid: shape({
+      id,
+      title: str,
+      day: isDay,
+      time: nullable(time),
+      completedAt: nullable(instant),
+      repeatId: nullable(str),
+      createdAt: instant,
+    }),
+  },
+  taskRepeats: {
+    indexes: 'id',
+    isValid: shape({
+      id,
+      title: str,
+      time: nullable(time),
+      weekdays: list(weekday),
+      startDay: isDay,
+      endDay: nullable(isDay),
+      skippedDays: list(isDay),
+      createdAt: instant,
+    }),
   },
   meals: {
-    indexes: 'id, day, createdAt',
-    isValid: shape({ id, name: str, kcal: num, weight: nullable(shape({ grams: num, kcalPer100g: num, macrosPer100g: nullable(shape({ carbs: num, protein: num, fat: num })) })), day: isDay, time, createdAt: instant }),
+    indexes: 'id, day, createdAt, batchId',
+    isValid: shape({ id, name: str, kcal: num, weight: nullable(foodWeight), batchId: nullable(str), day: isDay, time, createdAt: instant }),
+  },
+  recipes: {
+    indexes: 'id',
+    isValid: shape({
+      id,
+      name: str,
+      ingredients: list(shape({ id, name: str, grams: num, kcalPer100g: num, macrosPer100g: nullable(macros) })),
+      servings: num,
+      cookedGrams: nullable(num),
+      instructions: str,
+      createdAt: instant,
+      updatedAt: instant,
+    }),
+  },
+  batches: {
+    indexes: 'id, recipeId',
+    isValid: shape({
+      id,
+      recipeId: str,
+      name: str,
+      day: isDay,
+      servings: num,
+      portion: foodWeight,
+      finishedAt: nullable(instant),
+      createdAt: instant,
+    }),
+  },
+  shoppingItems: {
+    indexes: 'id',
+    isValid: shape({ id, name: str, grams: nullable(num), checkedAt: nullable(instant), createdAt: instant }),
   },
   water: {
     indexes: 'id, day, createdAt',

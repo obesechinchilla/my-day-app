@@ -1,14 +1,24 @@
 import { useRef, useState, type FormEvent } from 'react'
-import type { Day } from '@/shared/lib/dates'
+import { today, type Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
-import { ClockIcon, IconButton, PlusIcon, showToast, TextField } from '@/shared/ui'
-import { addTask } from './data'
+import { ClockIcon, IconButton, PlusIcon, RepeatIcon, showToast, TextField } from '@/shared/ui'
+import { addRepeat, addTask } from './data'
+import { firstDay, startText } from './repeats'
+import { WeekdayPicker } from './WeekdayPicker'
 
-const EMPTY = { title: '', time: '' }
+interface Draft {
+  title: string
+  time: string
+  /** Missing in drafts saved before tasks could repeat. */
+  weekdays?: number[]
+}
+const EMPTY: Draft = { title: '', time: '' }
 
 export function AddTask({ day }: { day: Day }) {
-  const [draft, setDraft, clearDraft] = useDraft('planner.new', EMPTY)
+  const [draft, setDraft, clearDraft] = useDraft<Draft>('planner.new', EMPTY)
   const [showTime, setShowTime] = useState(draft.time !== '')
+  const weekdays = draft.weekdays ?? []
+  const [showRepeat, setShowRepeat] = useState(weekdays.length > 0)
   const titleRef = useRef<HTMLInputElement>(null)
 
   async function submit(event: FormEvent) {
@@ -19,13 +29,31 @@ export function AddTask({ day }: { day: Day }) {
     // Clear before saving, so a double tap doesn't add twice.
     clearDraft(EMPTY)
     setShowTime(false)
+    setShowRepeat(false)
+    const { title, time } = draft
     try {
-      await addTask({ ...draft, day })
+      if (weekdays.length) await saveRepeat(title, time)
+      else await addTask({ title, time, day })
     } catch {
       setDraft(draft)
       setShowTime(draft.time !== '')
+      setShowRepeat(weekdays.length > 0)
       showToast('Não foi possível salvar a tarefa. Tente de novo.')
     }
+  }
+
+  async function saveRepeat(title: string, time: string) {
+    const now = today()
+    const start = day < now ? now : day
+    await addRepeat({ title, time, day: start }, weekdays)
+    const first = firstDay(weekdays, start)
+    // The new task is not on this screen: say when it comes.
+    if (first !== day) showToast(startText(weekdays, first, now))
+  }
+
+  function toggleRepeat() {
+    if (showRepeat) setDraft({ ...draft, weekdays: [] })
+    setShowRepeat(!showRepeat)
   }
 
   function toggleTime() {
@@ -53,6 +81,13 @@ export function AddTask({ day }: { day: Day }) {
           onClick={toggleTime}
           className={showTime ? 'bg-planner text-planner-ink' : 'text-muted'}
         />
+        <IconButton
+          label="Repetir"
+          icon={RepeatIcon}
+          aria-expanded={showRepeat}
+          onClick={toggleRepeat}
+          className={showRepeat ? 'bg-planner text-planner-ink' : 'text-muted'}
+        />
         <IconButton type="submit" label="Adicionar tarefa" icon={PlusIcon} className="bg-planner-strong text-on-strong" />
       </div>
       {showTime && (
@@ -63,6 +98,11 @@ export function AddTask({ day }: { day: Day }) {
           value={draft.time}
           onChange={(e) => setDraft({ ...draft, time: e.target.value })}
         />
+      )}
+      {showRepeat && (
+        <div className="mt-3">
+          <WeekdayPicker value={weekdays} onChange={(next) => setDraft({ ...draft, weekdays: next })} />
+        </div>
       )}
     </form>
   )

@@ -1,10 +1,11 @@
-import { db } from '@/shared/db'
+import { db, getSetting, setSetting } from '@/shared/db'
 import type { PlanExercise, SessionExercise, SessionSet, WorkoutPlan, WorkoutSession } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents, undoAction } from '@/shared/gamification'
-import { nowIso, today } from '@/shared/lib/dates'
+import { nowIso, today, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
-import { formatNumber, parseDecimal, plural } from '@/shared/lib/text'
+import { formatNumber, normalize, parseDecimal, plural } from '@/shared/lib/text'
 import { LOG_WORKOUT } from './actions'
+import { clampRest } from './rest'
 
 const MAX_SETS = 20
 const MAX_VALUE = 9999
@@ -275,3 +276,95 @@ export async function deleteSession(id: string): Promise<() => Promise<boolean>>
       })
   })
 }
+
+/* ---------- Load history ---------- */
+
+/**
+ * Newest first. The same exercise has another id in each plan, so ids that share the latest
+ * name are one exercise; the name alone also counts, for sessions from before a rename.
+ */
+async function readExercises() {
+  const sessions = await listSessions()
+  const names = new Map<string, string>()
+  for (const { exercises } of sessions) {
+    for (const e of exercises) if (!names.has(e.exerciseId)) names.set(e.exerciseId, e.name)
+  }
+  const keys = new Map([...names].map(([id, name]) => [id, normalize(name)]))
+  return { finished: sessions.filter((s) => s.finishedAt !== null), names, keys }
+}
+
+export interface TrainedExercise {
+  exerciseId: string
+  name: string
+  lastSets: SessionSet[]
+}
+
+/** Exercises with done sets in finished workouts, by name. */
+export async function listTrainedExercises(): Promise<TrainedExercise[]> {
+  const { finished, names, keys } = await readExercises()
+  const found = new Map<string, TrainedExercise>()
+  for (const { exercises } of finished) {
+    for (const { exerciseId, sets } of exercises) {
+      const key = keys.get(exerciseId)!
+      const done = sets.filter((s) => s.done)
+      if (done.length > 0 && !found.has(key)) found.set(key, { exerciseId, name: names.get(exerciseId)!, lastSets: done })
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+}
+
+export interface ExerciseHistory {
+  /** The latest one; null when the exercise is unknown. */
+  name: string | null
+  /** Newest first, one per workout. */
+  entries: { sessionId: string; day: Day; planName: string; sets: SessionSet[] }[]
+  /** Heaviest done set and the first day it was used; null when there was never a load. */
+  best: { load: number; day: Day } | null
+}
+
+export async function exerciseHistory(exerciseId: string): Promise<ExerciseHistory> {
+  const { finished, names, keys } = await readExercises()
+  const key = keys.get(exerciseId)
+  const history: ExerciseHistory = { name: names.get(exerciseId) ?? null, entries: [], best: null }
+  if (key === undefined) return history
+  for (const { id, day, planName, exercises } of finished) {
+    const sets = exercises
+      .filter((e) => keys.get(e.exerciseId) === key || normalize(e.name) === key)
+      .flatMap((e) => e.sets.filter((s) => s.done))
+    if (sets.length === 0) continue
+    history.entries.push({ sessionId: id, day, planName, sets })
+    const load = Math.max(...sets.map((s) => s.load ?? 0))
+    if (load > 0 && load >= (history.best?.load ?? 0)) history.best = { load, day }
+  }
+  return history
+}
+
+/* ---------- Rest between sets ---------- */
+
+export interface RestSettings {
+  seconds: number
+  /** Starts by itself when a set is marked. */
+  auto: boolean
+  sound: boolean
+}
+
+const REST_KEYS = { seconds: 'workout.restSeconds', auto: 'workout.restAuto', sound: 'workout.restSound' }
+
+export async function getRestSettings(): Promise<RestSettings> {
+  const [seconds, auto, sound] = await Promise.all([
+    getSetting(REST_KEYS.seconds, 90),
+    getSetting(REST_KEYS.auto, true),
+    getSetting(REST_KEYS.sound, false),
+  ])
+  return { seconds: clampRest(Number(seconds) || 90), auto, sound }
+}
+
+export const setRestSetting = <K extends keyof RestSettings>(key: K, value: RestSettings[K]) =>
+  setSetting(REST_KEYS[key], typeof value === 'number' ? clampRest(value) : value)
+
+/** Reads and writes in one transaction, so quick taps in a row all count. */
+export const stepRestSeconds = (amount: number) =>
+  db.transaction('rw', db.settings, async () => {
+    const { seconds } = await getRestSettings()
+    await setRestSetting('seconds', seconds + amount)
+  })

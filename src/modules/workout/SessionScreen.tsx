@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SessionExercise, SessionSet, WorkoutSession } from '@/shared/db'
 import { formatDay } from '@/shared/lib/dates'
-import { navigate } from '@/shared/lib/router'
+import { Link, navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
@@ -21,6 +21,7 @@ import {
   toInput,
   updateSet,
 } from './data'
+import { RestBar, useRest } from './RestBar'
 
 /** Runs an undo that brings a workout back, then opens it. */
 async function bringBack(id: string, undo: () => Promise<boolean>) {
@@ -35,8 +36,16 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
     () => previousSets(session.exercises.map((e) => e.exerciseId), session.startedAt),
     session.id,
   )
+  const rest = useRest(session.id)
   const inProgress = session.finishedAt === null
   const status = inProgress ? 'Em andamento' : formatDay(session.day, today)
+
+  /** Runs inside the tap. After the last set of the workout there is nothing to rest for. */
+  function handleMarked() {
+    if (!inProgress) return
+    if (countDone(session) + 1 >= countSets(session)) rest.set(null)
+    else if (rest.settings?.auto) rest.start()
+  }
 
   async function finish() {
     if (!(await finishWorkout(session.id))) {
@@ -60,13 +69,16 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
         <span className="inline-block first-letter:uppercase">{status}</span>, {countDone(session)} de{' '}
         {plural(countSets(session), 'série feita', 'séries feitas')}
       </p>
-      <ul className="grid gap-3 md:grid-cols-2 md:items-start">
+      {inProgress && <RestBar rest={rest} />}
+      {/* The scroll margin keeps a focused field clear of the bar. */}
+      <ul className="grid gap-3 md:grid-cols-2 md:items-start [&_:is(a,button,input)]:scroll-mt-28">
         {session.exercises.map((exercise) => (
           <ExerciseCard
             key={exercise.exerciseId}
             sessionId={session.id}
             exercise={exercise}
             previous={previous?.get(exercise.exerciseId)}
+            onMarked={handleMarked}
           />
         ))}
       </ul>
@@ -88,11 +100,12 @@ interface ExerciseCardProps {
   sessionId: string
   exercise: SessionExercise
   previous?: SessionSet[]
+  onMarked: () => void
 }
 
 const ROW = 'grid grid-cols-[1.25rem_1fr_1fr_3.5rem] items-center gap-2'
 
-function ExerciseCard({ sessionId, exercise, previous }: ExerciseCardProps) {
+function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
 
   async function removeSet() {
@@ -102,7 +115,16 @@ function ExerciseCard({ sessionId, exercise, previous }: ExerciseCardProps) {
 
   return (
     <li className="bg-surface rounded-card p-3">
-      <h2 className="text-lg font-bold break-words">{name}</h2>
+      <div className="flex items-start gap-3">
+        <h2 className="min-w-0 flex-1 py-2 text-lg font-bold break-words">{name}</h2>
+        <Link
+          to={`/academia/historico/${exerciseId}/${sessionId}`}
+          aria-label={`Ver histórico de ${name}`}
+          className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold underline underline-offset-4"
+        >
+          Ver histórico
+        </Link>
+      </div>
       {previous && <p className="text-muted">Última vez: {formatSets(previous)}</p>}
       <div aria-hidden="true" className={`${ROW} text-muted mt-2 mb-1 text-center text-sm font-semibold`}>
         <span />
@@ -117,7 +139,10 @@ function ExerciseCard({ sessionId, exercise, previous }: ExerciseCardProps) {
             set={set}
             number={index + 1}
             exerciseName={name}
-            onChange={(patch) => updateSet(sessionId, exerciseId, index, patch)}
+            onChange={(patch) => {
+              if (patch.done) onMarked()
+              void updateSet(sessionId, exerciseId, index, patch)
+            }}
           />
         ))}
       </ol>

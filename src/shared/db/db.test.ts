@@ -11,7 +11,7 @@ const note = { id: 'n1', body: 'Oi', title: '', tags: ['casa'], createdAt: at, u
 describe('backup', () => {
   it('exports and imports everything unchanged', async () => {
     await db.notes.add(note)
-    await db.tasks.add({ id: 't1', title: 'Pagar conta', day: '2026-12-22', time: null, completedAt: null, createdAt: at })
+    await db.tasks.add({ id: 't1', title: 'Pagar conta', day: '2026-12-22', time: null, completedAt: null, repeatId: null, createdAt: at })
     const text = JSON.stringify(await createBackup())
     await db.notes.clear()
     await db.tasks.update('t1', { title: 'Outra' })
@@ -31,7 +31,7 @@ describe('backup', () => {
     ['another file', '{"a":1}'],
     ['a newer version', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 999, tables: {} })],
     ['a bad row', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [{ ...note, tags: 'x' }] } })],
-    ['a bad day', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { tasks: [{ id: 't', title: '', day: '2026-02-30', time: null, completedAt: null, createdAt: at }] } })],
+    ['a bad day', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { tasks: [{ id: 't', title: '', day: '2026-02-30', time: null, completedAt: null, repeatId: null, createdAt: at }] } })],
     ['a non-list', JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: {} } })],
   ])('rejects %s', (_, text) => expect(() => parseBackup(text)).toThrow(BackupError))
 })
@@ -76,12 +76,29 @@ describe('migrations', () => {
     await old.table('meals').add(meal)
     old.close()
     const upgraded = new AppDatabase('migration-weight')
-    expect(await upgraded.meals.toArray()).toEqual([{ ...meal, weight: null }])
+    expect(await upgraded.meals.toArray()).toEqual([{ ...meal, weight: null, batchId: null }])
     upgraded.close()
     await Dexie.delete('migration-weight')
 
     const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 2, tables: { meals: [meal] } }))
-    expect(backup.tables.meals).toEqual([{ ...meal, weight: null }])
+    expect(backup.tables.meals).toEqual([{ ...meal, weight: null, batchId: null }])
+  })
+  it('keeps tasks and meals from version 3 and adds the new tables', async () => {
+    const task = { id: 't1', title: 'Pagar conta', day: '2026-12-22', time: '09:00', completedAt: at, createdAt: at }
+    const meal = { id: 'm1', name: 'Arroz', kcal: 128, weight: null, day: '2026-12-22', time: '12:00', createdAt: at }
+    const old = new AppDatabase('migration-4', MIGRATIONS.filter((m) => m.version <= 3))
+    await old.table('tasks').add(task)
+    await old.table('meals').add(meal)
+    old.close()
+    const upgraded = new AppDatabase('migration-4')
+    expect(await upgraded.tasks.toArray()).toEqual([{ ...task, repeatId: null }])
+    expect(await upgraded.meals.toArray()).toEqual([{ ...meal, batchId: null }])
+    expect(await upgraded.recipes.count()).toBe(0)
+    upgraded.close()
+    await Dexie.delete('migration-4')
+
+    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 3, tables: { tasks: [task], meals: [meal] } }))
+    expect(backup.tables).toMatchObject({ tasks: [{ repeatId: null }], meals: [{ batchId: null }], recipes: [], shoppingItems: [] })
   })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })

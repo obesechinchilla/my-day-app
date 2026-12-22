@@ -30,6 +30,23 @@ export const MIGRATIONS: Migration[] = [
   { version: 2, indexes: { water: 'id, day, createdAt' } },
   // Meals can be calculated from the weight of the food.
   { version: 3, migrate: (dump) => ({ ...dump, meals: (dump.meals ?? []).map((meal) => ({ ...(meal as object), weight: null })) }) },
+  // Repeating tasks, recipes, prepared portions and shopping list.
+  {
+    version: 4,
+    indexes: {
+      tasks: 'id, day, repeatId',
+      taskRepeats: 'id',
+      meals: 'id, day, createdAt, batchId',
+      recipes: 'id',
+      batches: 'id, recipeId',
+      shoppingItems: 'id',
+    },
+    migrate: (dump) => ({
+      ...dump,
+      tasks: (dump.tasks ?? []).map((task) => ({ ...(task as object), repeatId: null })),
+      meals: (dump.meals ?? []).map((meal) => ({ ...(meal as object), batchId: null })),
+    }),
+  },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1

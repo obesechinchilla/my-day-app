@@ -3,15 +3,18 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { EmptyState, PageHeader } from '@/shared/ui'
 import { getPlan, getSession } from './data'
 import { HomeScreen } from './HomeScreen'
+import { ExerciseHistory, TrainedExercises } from './LoadHistory'
 import { PlanEditor } from './PlanEditor'
 import { SessionScreen } from './SessionScreen'
 
 export function Screen({ path }: { path: string[] }) {
-  const [section, id] = path
+  const [section, id, from] = path
   if (!section) return <HomeScreen />
   if (section === 'ficha' && id === 'nova') return <PlanEditor key="nova" />
   if (section === 'ficha' && id) return <EditPlan key={id} id={id} />
   if (section === 'treino' && id) return <OpenSession key={id} id={id} />
+  if (section === 'historico' && id) return <ExerciseHistory key={id} exerciseId={id} sessionId={from} />
+  if (section === 'historico') return <TrainedExercises />
   return <NotFound title="Página não encontrada" />
 }
 

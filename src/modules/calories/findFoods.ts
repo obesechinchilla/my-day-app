@@ -5,13 +5,19 @@ import { EVERYDAY, FOODS } from './foods'
 /**
  * Foods with every typed word, in any order. The user's own come first and replace a listed one of the same name;
  * then an exact name, everyday foods and names that begin with the text.
+ * Raw foods go after the cooked ones, or before them with `preferRaw`, for cooking.
  */
-export function findFoods(text: string, own: Food[], limit: number): Food[] {
+export function findFoods(text: string, own: Food[], limit: number, preferRaw = false): Food[] {
   const typed = normalize(text)
   const words = typed.split(/\s+/).filter(Boolean)
   if (!words.length) return []
+  const rawRank = (original: string, name: string) => {
+    if (!/\bcrua?$/.test(name)) return 0
+    if (preferRaw) return 4
+    return EVERYDAY.has(original) ? 0 : -2
+  }
   const rank = ({ food, name }: { food: Food; name: string }) =>
-    (name === typed ? 4 : 0) + (EVERYDAY.has(food.name) ? 2 : 0) + (name.startsWith(typed) ? 1 : 0)
+    (name === typed ? 8 : 0) + rawRank(food.name, name) + (EVERYDAY.has(food.name) ? 2 : 0) + (name.startsWith(typed) ? 1 : 0)
   const matching = (foods: Food[]) =>
     foods
       .map((food) => ({ food, name: normalize(food.name) }))

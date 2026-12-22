@@ -5,7 +5,7 @@ import {
 import { formatDay, toDay } from '@/shared/lib/dates'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { Button, PageHeader, Sheet, showToast } from '@/shared/ui'
+import { Button, PageHeader, Sheet, showToast, Switch } from '@/shared/ui'
 import { playRewardSound, SOUND_KEY } from './sound'
 import { setTheme, useTheme, type Theme } from './theme'
 
@@ -102,23 +102,15 @@ export function SettingsScreen() {
         </fieldset>
 
         <section className="bg-surface rounded-card p-4">
-          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
-            <span>
-              <span className="block text-lg font-bold">Som ao ganhar XP</span>
-              <span className="text-muted">Um toque curto a cada recompensa</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={sound ?? false}
-              onChange={async (e) => {
-                const on = e.target.checked
-                await setSetting(SOUND_KEY, on)
-                if (on) void playRewardSound(true)
-              }}
-              className="border-control bg-canvas before:bg-control checked:bg-ink checked:before:bg-canvas h-8 w-14 shrink-0 cursor-pointer appearance-none rounded-full border p-1 before:block before:size-5.5 before:rounded-full before:transition-transform checked:before:translate-x-6"
-            />
-          </label>
+          <Switch
+            label={<span className="text-lg font-bold">Som ao ganhar XP</span>}
+            hint="Um toque curto a cada recompensa"
+            checked={sound ?? false}
+            onChange={async (on) => {
+              if (on) void playRewardSound(true)
+              await setSetting(SOUND_KEY, on)
+            }}
+          />
         </section>
       </div>
 

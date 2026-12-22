@@ -22,13 +22,15 @@ export interface MealInput {
   /** `HH:MM`; empty means now. */
   time: string
   weight?: FoodWeight | null
+  /** Prepared batch this portion came from. Only used for a new meal. */
+  batchId?: string | null
 }
 
-/** Accepts "150", "62,5" and "1.500" (thousands). Returns null when it is not above zero and up to MAX_GRAMS. */
-export function parseGrams(text: string): number | null {
+/** Accepts "150", "62,5" and "1.500" (thousands). Returns null when it is not above zero and up to `max`. */
+export function parseGrams(text: string, max = MAX_GRAMS): number | null {
   const clean = text.trim()
-  const value = parseDecimal(/^\d\.\d{3}$/.test(clean) ? clean.replace('.', '') : clean)
-  return value === null || value <= 0 || value > MAX_GRAMS ? null : value
+  const value = parseDecimal(/^\d{1,2}\.\d{3}$/.test(clean) ? clean.replace('.', '') : clean)
+  return value === null || value <= 0 || value > max ? null : value
 }
 
 /** Zero is valid, e.g. for a diet drink. */
@@ -46,6 +48,17 @@ const sumMacros = (items: Macros[]): Macros => {
 
 const exactMacros = ({ grams, macrosPer100g: m }: FoodWeight): Macros | null =>
   m && { carbs: (m.carbs * grams) / 100, protein: (m.protein * grams) / 100, fat: (m.fat * grams) / 100 }
+
+/** Not rounded. Macros are null when any food has none, so a partial sum never looks complete. */
+export function sumFoods(foods: FoodWeight[]): { grams: number; kcal: number; macros: Macros | null } {
+  const macros = foods.map(exactMacros)
+  const total = (key: keyof Macros) => macros.reduce((sum, m) => sum + (m?.[key] ?? 0), 0)
+  return {
+    grams: foods.reduce((sum, f) => sum + f.grams, 0),
+    kcal: foods.reduce((sum, f) => sum + (f.grams * f.kcalPer100g) / 100, 0),
+    macros: macros.includes(null) ? null : { carbs: total('carbs'), protein: total('protein'), fat: total('fat') },
+  }
+}
 
 /** Rounded to 0.1 g. */
 export function macrosByWeight(weight: FoodWeight): Macros | null {
@@ -122,7 +135,7 @@ export async function recentFoods(limit: number): Promise<Food[]> {
 
 /** Returns the id of the new meal. */
 export async function addMeal(day: Day, input: MealInput): Promise<string> {
-  const meal: Meal = { id: newId(), ...clean(input), day, createdAt: nowIso() }
+  const meal: Meal = { id: newId(), ...clean(input), batchId: input.batchId ?? null, day, createdAt: nowIso() }
   await db.transaction('rw', db.meals, db.xpEvents, async () => {
     await db.meals.add(meal)
     await recordAction(LOG_MEAL, meal.id)

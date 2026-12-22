@@ -1,31 +1,82 @@
 import { useState, type FormEvent } from 'react'
-import type { Task } from '@/shared/db'
+import type { Task, TaskRepeat } from '@/shared/db'
 import { formatDay, type Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
-import { Button, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
-import { deleteTask, updateTask, type TaskFields } from './data'
+import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
+import { deleteTask, startRepeating, stopRepeat, updateFromTask, updateTask, type TaskFields } from './data'
+import { repeatText } from './repeats'
+import { WeekdayPicker } from './WeekdayPicker'
 
-export function EditTask({ task, today, onClose }: { task: Task; today: Day; onClose: () => void }) {
+interface Draft extends Partial<TaskFields> {
+  weekdays?: number[]
+  /** Applies to the rule too, not only to this day. */
+  next?: boolean
+}
+
+interface EditTaskProps {
+  task: Task
+  /** Rule of the task, if it is still going on. */
+  repeat?: TaskRepeat
+  today: Day
+  onClose: () => void
+}
+
+export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   // Only what was edited, so an old draft never reverts other changes to the task.
-  const [draft, setDraft, clearDraft] = useDraft<Partial<TaskFields>>(`planner.edit.${task.id}`, {})
+  const [draft, setDraft, clearDraft] = useDraft<Draft>(`planner.edit.${task.id}`, {})
   const [error, setError] = useState<string | null>(null)
-  const fields = { title: task.title, day: task.day, time: task.time, ...draft }
+  const [weekdaysError, setWeekdaysError] = useState(false)
+  const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time }
+  const weekdays = draft.weekdays ?? repeat?.weekdays ?? []
+  const next = Boolean(repeat && draft.next)
+  const showWeekdays = repeat ? next : draft.weekdays !== undefined
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!fields.title.trim()) return setError('Escreva um título para a tarefa.')
-    await updateTask(task.id, fields)
+    if (next && !weekdays.length) return setWeekdaysError(true)
+    const starts = !repeat && weekdays.length > 0
+    if (next) await updateFromTask(task.id, fields, weekdays)
+    else if (starts) await startRepeating(task.id, fields, weekdays)
+    else await updateTask(task.id, fields)
+    finish()
+    if (fields.day !== task.day) showToast(`Tarefa movida para ${formatDay(fields.day, today).toLowerCase()}`)
+    else if (starts) showToast(`Tarefa ${repeatText(weekdays)}`)
+  }
+
+  function finish() {
     clearDraft({})
     onClose()
-    if (fields.day !== task.day) showToast(`Tarefa movida para ${formatDay(fields.day, today).toLowerCase()}`)
   }
 
   async function remove() {
     const undo = await deleteTask(task.id)
-    clearDraft({})
-    onClose()
-    showToast('Tarefa excluída', { undo })
+    finish()
+    showToast(repeat ? 'Tarefa excluída só neste dia' : 'Tarefa excluída', { undo })
   }
+
+  async function stop(repeatId: string) {
+    const undo = await stopRepeat(repeatId)
+    finish()
+    showToast('A tarefa parou de repetir', { undo })
+  }
+
+  const picker = showWeekdays && (
+    <div>
+      <WeekdayPicker
+        value={weekdays}
+        onChange={(days) => {
+          setDraft({ ...draft, weekdays: days })
+          setWeekdaysError(false)
+        }}
+      />
+      {weekdaysError && (
+        <p role="alert" className="text-danger mt-1.5 text-sm">
+          Escolha um dia ou toque em Parar de repetir.
+        </p>
+      )}
+    </div>
+  )
 
   return (
     <Sheet title="Editar tarefa" onClose={onClose}>
@@ -55,6 +106,45 @@ export function EditTask({ task, today, onClose }: { task: Task; today: Day; onC
             onChange={(e) => setDraft({ ...draft, time: e.target.value })}
           />
         </div>
+
+        {repeat ? (
+          <fieldset className="grid min-w-0 gap-2">
+            <legend className="mb-1.5 text-sm font-semibold">Esta tarefa {repeatText(repeat.weekdays)}. Mudar:</legend>
+            <div className="border-control bg-surface grid grid-cols-2 gap-1 rounded-3xl border p-1">
+              {[false, true].map((value) => (
+                <label
+                  key={String(value)}
+                  className="has-checked:bg-ink has-checked:text-canvas has-focus-visible:outline-planner-strong grid min-h-11 cursor-pointer place-items-center rounded-full px-1 text-center text-sm font-semibold has-focus-visible:outline-3"
+                >
+                  <input
+                    type="radio"
+                    name="scope"
+                    className="sr-only"
+                    checked={next === value}
+                    onChange={() => setDraft({ ...draft, next: value })}
+                  />
+                  {value ? 'Este e os próximos' : 'Só este dia'}
+                </label>
+              ))}
+            </div>
+            {picker}
+            {next && <p className="text-muted text-sm">As concluídas não mudam. O campo Dia move só esta.</p>}
+          </fieldset>
+        ) : (
+          <div className="grid gap-2">
+            <Button
+              variant="secondary"
+              icon={RepeatIcon}
+              aria-expanded={showWeekdays}
+              onClick={() => setDraft({ ...draft, weekdays: showWeekdays ? undefined : [] })}
+              className="justify-self-start"
+            >
+              Repetir
+            </Button>
+            {picker}
+          </div>
+        )}
+
         <div className="flex gap-3">
           <Button variant="danger" icon={TrashIcon} onClick={remove}>
             Excluir
@@ -63,6 +153,19 @@ export function EditTask({ task, today, onClose }: { task: Task; today: Day; onC
             Salvar
           </Button>
         </div>
+
+        {repeat && (
+          <div className="border-line border-t pt-4">
+            <Button variant="secondary" onClick={() => stop(repeat.id)} className="w-full">
+              Parar de repetir
+            </Button>
+            <p className="text-muted mt-1.5 text-sm">
+              {!task.completedAt && task.day >= today
+                ? 'Tira esta e as outras em aberto de hoje em diante. As concluídas e as de dias anteriores ficam.'
+                : 'Tira as que estão em aberto de hoje em diante. Esta fica.'}
+            </p>
+          </div>
+        )}
       </form>
     </Sheet>
   )
