@@ -1,20 +1,37 @@
 import type { Day } from '@/shared/lib/dates'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { PlusIcon, TONES, WaterIcon } from '@/shared/ui'
+import { PlusIcon, ProgressBar, TONES, WaterIcon } from '@/shared/ui'
 import { registerWater } from './registerWater'
-import { formatWater, lastWaterMl, listWater, totalWater } from './water'
+import { formatWater, getWaterGoal, lastWaterMl, listWater, totalWater } from './water'
 
 /** One tap registers the same amount as last time. */
 export function WaterQuickAdd({ day }: { day: Day }) {
   const entries = useLiveQuery(() => listWater(day), day)
   const ml = useLiveQuery(lastWaterMl)
-  if (!entries || ml === undefined) return null
+  const goal = useLiveQuery(getWaterGoal)
+  if (!entries || ml === undefined || goal === undefined) return null
+  const total = totalWater(entries)
   return (
     <div>
       <p className={`mb-1.5 flex items-center gap-1.5 text-sm font-medium tabular-nums ${TONES.calories.ink}`}>
         <WaterIcon size={16} />
-        <span>Água: {formatWater(totalWater(entries))}</span>
+        <span>
+          Água: {formatWater(total)}
+          {goal !== null && ` de ${formatWater(goal)}`}
+        </span>
       </p>
+      {goal !== null && (
+        <div className="mb-2">
+          <ProgressBar
+            value={total}
+            max={goal}
+            label="Água do dia"
+            valueText={`${formatWater(total)} de ${formatWater(goal)}`}
+            fill={TONES.planner.strong}
+            track="bg-surface"
+          />
+        </div>
+      )}
       <button
         type="button"
         aria-label={`Registrar ${formatWater(ml)} de água`}

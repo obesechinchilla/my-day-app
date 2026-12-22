@@ -1,4 +1,4 @@
-import { db, getSetting, setSetting, type Meal } from '@/shared/db'
+import { db, getSetting, setSetting, type FoodWeight, type Macros, type Meal } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { nowIso, nowTime, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
@@ -6,15 +6,64 @@ import { normalize, parseDecimal } from '@/shared/lib/text'
 import { LOG_MEAL } from './actions'
 
 export const MAX_KCAL = 20_000
+export const MAX_GRAMS = 2000
+/** Pure fat has about 900. */
+export const MAX_KCAL_PER_100G = 1000
 const GOAL_KEY = 'calories.goal'
 /** Rows read to find recent meals, so the cost stays the same as the history grows. */
 const RECENT_ROWS = 200
+/** Only some meals have a weight, so foods look further back. */
+const FOOD_ROWS = 1000
 
 export interface MealInput {
   name: string
+  /** Ignored when there is a `weight`. */
   kcal: number
   /** `HH:MM`; empty means now. */
   time: string
+  weight?: FoodWeight | null
+}
+
+/** Accepts "150", "62,5" and "1.500" (thousands). Returns null when it is not above zero and up to MAX_GRAMS. */
+export function parseGrams(text: string): number | null {
+  const clean = text.trim()
+  const value = parseDecimal(/^\d\.\d{3}$/.test(clean) ? clean.replace('.', '') : clean)
+  return value === null || value <= 0 || value > MAX_GRAMS ? null : value
+}
+
+/** Zero is valid, e.g. for a diet drink. */
+export function parseKcalPer100g(text: string): number | null {
+  const value = parseDecimal(text)
+  return value === null || value > MAX_KCAL_PER_100G ? null : value
+}
+
+export const kcalByWeight = ({ grams, kcalPer100g }: Pick<FoodWeight, 'grams' | 'kcalPer100g'>): number => Math.round((grams * kcalPer100g) / 100)
+
+const sumMacros = (items: Macros[]): Macros => {
+  const total = (key: keyof Macros) => Math.round(items.reduce((sum, item) => sum + item[key], 0) * 10) / 10
+  return { carbs: total('carbs'), protein: total('protein'), fat: total('fat') }
+}
+
+const exactMacros = ({ grams, macrosPer100g: m }: FoodWeight): Macros | null =>
+  m && { carbs: (m.carbs * grams) / 100, protein: (m.protein * grams) / 100, fat: (m.fat * grams) / 100 }
+
+/** Rounded to 0.1 g. */
+export function macrosByWeight(weight: FoodWeight): Macros | null {
+  const macros = exactMacros(weight)
+  return macros && sumMacros([macros])
+}
+
+/** Sum of the meals that have macros; `missing` counts the others. Null when none has. */
+export function totalMacros(meals: Pick<Meal, 'weight'>[]): { macros: Macros; missing: number } | null {
+  const known = meals.flatMap((meal) => (meal.weight && exactMacros(meal.weight)) ?? [])
+  return known.length ? { macros: sumMacros(known), missing: meals.length - known.length } : null
+}
+
+function checkWeight(weight: FoodWeight): FoodWeight {
+  const { grams, kcalPer100g, macrosPer100g } = weight
+  if (!(grams > 0 && grams <= MAX_GRAMS && kcalPer100g >= 0 && kcalPer100g <= MAX_KCAL_PER_100G)) throw new RangeError('Invalid food weight')
+  if (macrosPer100g && !Object.values(macrosPer100g).every((g) => g >= 0 && g <= 100)) throw new RangeError('Invalid macros')
+  return { grams, kcalPer100g, macrosPer100g }
 }
 
 /** Accepts "350", "350,5" and "1.850" (thousands). Returns null when it is not a whole amount from 0 to MAX_KCAL. */
@@ -29,9 +78,10 @@ function checkKcal(kcal: number): number {
   return Math.round(kcal)
 }
 
-const clean = ({ name, kcal, time }: MealInput): MealInput => ({
+const clean = ({ name, kcal, time, weight }: MealInput) => ({
   name: name.trim() || 'Refeição',
-  kcal: checkKcal(kcal),
+  kcal: weight ? kcalByWeight(checkWeight(weight)) : checkKcal(kcal),
+  weight: weight ? checkWeight(weight) : null,
   time: time || nowTime(),
 })
 
@@ -53,6 +103,23 @@ export async function recentMeals(limit: number): Promise<Meal[]> {
   return [...distinct.values()].slice(0, limit)
 }
 
+export interface Food {
+  name: string
+  kcalPer100g: number
+  macrosPer100g: Macros | null
+}
+
+/** Foods already calculated by weight, latest first, with the last calories used for each name. */
+export async function recentFoods(limit: number): Promise<Food[]> {
+  const rows = await db.meals.orderBy('createdAt').reverse().limit(FOOD_ROWS).toArray()
+  const foods = new Map<string, Food>()
+  for (const { name, weight } of rows) {
+    const key = normalize(name)
+    if (weight && !foods.has(key)) foods.set(key, { name, kcalPer100g: weight.kcalPer100g, macrosPer100g: weight.macrosPer100g })
+  }
+  return [...foods.values()].slice(0, limit)
+}
+
 /** Returns the id of the new meal. */
 export async function addMeal(day: Day, input: MealInput): Promise<string> {
   const meal: Meal = { id: newId(), ...clean(input), day, createdAt: nowIso() }
@@ -65,7 +132,7 @@ export async function addMeal(day: Day, input: MealInput): Promise<string> {
 
 /** Registers the same meal again on `day`, at the current time. */
 export const repeatMeal = (meal: Meal, day: Day): Promise<string> =>
-  addMeal(day, { name: meal.name, kcal: meal.kcal, time: nowTime() })
+  addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time: nowTime() })
 
 export async function updateMeal(id: string, input: MealInput): Promise<void> {
   await db.meals.update(id, clean(input))

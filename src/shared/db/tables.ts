@@ -12,10 +12,27 @@ export interface Task {
   createdAt: string
 }
 
+/** In grams. */
+export interface Macros {
+  carbs: number
+  protein: number
+  fat: number
+}
+
+export interface FoodWeight {
+  grams: number
+  /** Calories in 100 g, as printed on labels. */
+  kcalPer100g: number
+  /** Null when the user typed the calories, which come without macros. */
+  macrosPer100g: Macros | null
+}
+
 export interface Meal {
   id: string
   name: string
   kcal: number
+  /** How `kcal` was calculated; null when it was typed directly. */
+  weight: FoodWeight | null
   day: Day
   time: string
   createdAt: string
@@ -129,7 +146,7 @@ export const TABLES = {
   },
   meals: {
     indexes: 'id, day, createdAt',
-    isValid: shape({ id, name: str, kcal: num, day: isDay, time, createdAt: instant }),
+    isValid: shape({ id, name: str, kcal: num, weight: nullable(shape({ grams: num, kcalPer100g: num, macrosPer100g: nullable(shape({ carbs: num, protein: num, fat: num })) })), day: isDay, time, createdAt: instant }),
   },
   water: {
     indexes: 'id, day, createdAt',

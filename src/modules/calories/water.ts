@@ -1,4 +1,4 @@
-import { db, type WaterEntry } from '@/shared/db'
+import { db, getSetting, setSetting, type WaterEntry } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { nowIso, nowTime, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
@@ -6,16 +6,18 @@ import { formatNumber, parseDecimal } from '@/shared/lib/text'
 import { LOG_WATER } from './actions'
 
 export const MAX_WATER_ML = 5000
+export const MAX_WATER_GOAL_ML = 10_000
+const GOAL_KEY = 'calories.waterGoal'
 /** One tap amounts: glass, large glass and bottle. */
 export const WATER_PORTIONS = [200, 300, 500]
 
-/** Accepts "350" and "1.000" (thousands). Returns null when it is not an amount from 1 to MAX_WATER_ML. */
-export function parseMl(text: string): number | null {
+/** Accepts "350" and "1.000" (thousands). Returns null when it is not an amount from 1 to `max`. */
+export function parseMl(text: string, max = MAX_WATER_ML): number | null {
   const clean = text.trim()
-  const value = parseDecimal(/^\d\.\d{3}$/.test(clean) ? clean.replace('.', '') : clean)
+  const value = parseDecimal(/^\d{1,2}\.\d{3}$/.test(clean) ? clean.replace('.', '') : clean)
   if (value === null) return null
   const ml = Math.round(value)
-  return ml < 1 || ml > MAX_WATER_ML ? null : ml
+  return ml < 1 || ml > max ? null : ml
 }
 
 /** "750 ml", "1,25 L". */
@@ -31,6 +33,14 @@ export async function listWater(day: Day): Promise<WaterEntry[]> {
 /** Amount registered last, offered again on "Hoje". */
 export async function lastWaterMl(): Promise<number> {
   return (await db.water.orderBy('createdAt').last())?.ml ?? WATER_PORTIONS[0]!
+}
+
+/** Null when no goal is set. */
+export const getWaterGoal = () => getSetting<number | null>(GOAL_KEY, null)
+
+export async function setWaterGoal(ml: number | null): Promise<void> {
+  if (ml !== null && (!Number.isInteger(ml) || ml < 1 || ml > MAX_WATER_GOAL_ML)) throw new RangeError(`Invalid water goal: ${ml}`)
+  await setSetting(GOAL_KEY, ml)
 }
 
 /** Returns the id of the new entry. */

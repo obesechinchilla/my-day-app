@@ -7,5 +7,4 @@ Nada aqui deve ser implementado sem pedido.
 - Gráficos de evolução (carga, calorias)
 - IA dentro do app
 - Tarefas que se repetem
-- Banco de alimentos com calorias prontas
 - Cronômetro de descanso na academia

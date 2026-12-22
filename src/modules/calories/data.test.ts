@@ -1,6 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listEvents } from '@/shared/gamification'
-import { addMeal, deleteMeal, getGoal, listMeals, parseKcal, recentMeals, repeatMeal, setGoal, totalKcal, updateMeal } from './data'
+import {
+  addMeal,
+  deleteMeal,
+  getGoal,
+  kcalByWeight,
+  macrosByWeight,
+  totalMacros,
+  listMeals,
+  parseGrams,
+  parseKcal,
+  parseKcalPer100g,
+  recentFoods,
+  recentMeals, repeatMeal, setGoal, totalKcal, updateMeal } from './data'
+import { findFoods } from './findFoods'
+import { EVERYDAY, FOODS } from './foods'
 
 const DAY = '2026-12-21'
 const at = (hour: number, minute = 0) => vi.setSystemTime(new Date(2026, 11, 21, hour, minute))
@@ -81,4 +95,67 @@ it.each([
   ['20001', null], ['', null], ['-5', null], ['abc', null],
 ])('reads "%s" as %s', (text, expected) => {
   expect(parseKcal(text)).toBe(expected)
+})
+
+it('calculates by weight, keeps the weight when repeated and drops it when typed directly', async () => {
+  expect(kcalByWeight({ grams: 62.5, kcalPer100g: 130 })).toBe(81)
+  const weight = { grams: 150, kcalPer100g: 128, macrosPer100g: { carbs: 28.1, protein: 2.5, fat: 0.2 } }
+  const id = await addMeal(DAY, { name: 'Arroz', kcal: 0, time: '12:00', weight })
+  await repeatMeal((await listMeals(DAY))[0]!, '2026-12-20')
+  expect(await listMeals('2026-12-20')).toMatchObject([{ kcal: 192, weight }])
+  await updateMeal(id, meal('Arroz', 200))
+  expect(await listMeals(DAY)).toMatchObject([{ kcal: 200, weight: null }])
+})
+
+it('remembers each food once, with its latest calories', async () => {
+  for (const [i, [name, kcalPer100g]] of ([['Arroz', 120], ['Feijão', 76], ['arroz', 128]] as const).entries()) {
+    at(9, i)
+    await addMeal(DAY, { name, kcal: 0, time: '', weight: { grams: 100, kcalPer100g, macrosPer100g: null } })
+  }
+  await addMeal(DAY, meal('Pizza', 800))
+  expect(await recentFoods(10)).toEqual([
+    { name: 'arroz', kcalPer100g: 128, macrosPer100g: null },
+    { name: 'Feijão', kcalPer100g: 76, macrosPer100g: null },
+  ])
+})
+
+it.each([[0, 100], [2001, 100], [NaN, 100], [100, -1], [100, 1001], [100, NaN]])('rejects %s g at %s kcal', async (grams, kcalPer100g) => {
+  await expect(addMeal(DAY, { ...meal('X', 1), weight: { grams, kcalPer100g, macrosPer100g: null } })).rejects.toThrow(RangeError)
+  expect(await listMeals(DAY)).toEqual([])
+})
+
+it('reads weights and calories in 100 g', () => {
+  expect(['150', '62,5', '1.500', '0', '2001', ''].map(parseGrams)).toEqual([150, 62.5, 1500, null, null, null])
+  expect(['128', '0', '35,5', '1001', '-1', ''].map(parseKcalPer100g)).toEqual([128, 0, 35.5, null, null, null])
+})
+
+it('sums macros only of the meals that have them', () => {
+  const rice = { grams: 150, kcalPer100g: 128, macrosPer100g: { carbs: 28.1, protein: 2.5, fat: 0.2 } }
+  expect(macrosByWeight(rice)).toEqual({ carbs: 42.2, protein: 3.8, fat: 0.3 })
+  expect(macrosByWeight({ ...rice, macrosPer100g: null })).toBeNull()
+  expect(totalMacros([{ weight: rice }, { weight: rice }, { weight: null }])).toEqual({ macros: { carbs: 84.3, protein: 7.5, fat: 0.6 }, missing: 1 })
+  expect(totalMacros([{ weight: null }])).toBeNull()
+})
+
+it('has a valid food list, close to the energy of its macros', () => {
+  expect(new Set(FOODS.map((f) => f.name)).size).toBe(FOODS.length)
+  expect([...EVERYDAY].filter((name) => !FOODS.some((f) => f.name === name))).toEqual([])
+  for (const { name, kcalPer100g, macrosPer100g: m } of FOODS) {
+    expect(m.carbs + m.protein + m.fat, name).toBeLessThanOrEqual(101)
+    // Beer has alcohol; TACO publishes these dishes with a lower energy than their macros.
+    if (['Cerveja pilsen', 'Feijão tropeiro', 'Feijoada'].includes(name)) continue
+    expect(Math.abs(4 * m.carbs + 4 * m.protein + 9 * m.fat - kcalPer100g), name).toBeLessThanOrEqual(Math.max(15, kcalPer100g * 0.15))
+  }
+})
+
+it('finds foods by any words, own foods first', () => {
+  const names = (text: string, own = [] as Parameters<typeof findFoods>[1]) => findFoods(text, own, 4).map((f) => f.name)
+  expect(names('frango peito grelhado')).toEqual(['Peito de frango grelhado'])
+  expect(names('feijao carioca')).toEqual(['Feijão-carioca cozido'])
+  expect(names('frango').slice(0, 2)).toEqual(['Peito de frango cozido', 'Peito de frango grelhado'])
+  expect(names('mel')[0]).toBe('Mel')
+  expect(names('arroz')).toEqual(['Arroz branco cozido', 'Arroz integral cozido'])
+  const own = [{ name: 'arroz branco cozido', kcalPer100g: 140, macrosPer100g: null }]
+  expect(findFoods('arroz', own, 4)).toMatchObject([{ kcalPer100g: 140 }, { name: 'Arroz integral cozido' }])
+  expect(names('  ')).toEqual([])
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Meal } from '@/shared/db'
 import { isDay, type Day } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
-import { formatNumber, normalize } from '@/shared/lib/text'
+import { formatNumber, normalize, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import {
@@ -18,9 +18,10 @@ import {
   showToast,
   TONES,
 } from '@/shared/ui'
-import { deleteMeal, getGoal, listMeals, recentMeals, repeatMeal, totalKcal } from './data'
+import { deleteMeal, getGoal, listMeals, MAX_KCAL, parseKcal, recentMeals, repeatMeal, setGoal, totalKcal, totalMacros } from './data'
 import { GoalBar } from './GoalBar'
 import { GoalSheet } from './GoalSheet'
+import { MacroList } from './MacroList'
 import { MealSheet } from './MealSheet'
 import { WaterSection } from './WaterSection'
 
@@ -66,7 +67,10 @@ export function Screen({ path }: { path: string[] }) {
                   onClick={() => setSheet({ day, meal })}
                 >
                   <span className="text-muted shrink-0 text-sm tabular-nums">{meal.time}</span>{' '}
-                  <span className="min-w-0 flex-1 font-medium break-words">{meal.name}</span>{' '}
+                  <span className="min-w-0 flex-1 font-medium break-words">
+                    {meal.name}{' '}
+                    {meal.weight && <span className="text-muted text-sm font-normal">{formatNumber(meal.weight.grams)} g</span>}
+                  </span>{' '}
                   <span className="shrink-0 font-bold tabular-nums">{formatNumber(meal.kcal)} kcal</span>{' '}
                   <span className="sr-only">Editar</span>
                 </button>
@@ -86,6 +90,7 @@ function DayTotal({ meals }: { meals: Meal[] | undefined }) {
   if (!meals || goal === undefined) return <div aria-hidden="true" className={`rounded-card h-36 ${tone.soft}`} />
 
   const total = totalKcal(meals)
+  const macros = totalMacros(meals)
   return (
     <section aria-label="Total do dia" className={`rounded-card p-4 ${tone.soft} ${tone.ink}`}>
       <div className="flex items-start justify-between gap-2">
@@ -95,6 +100,12 @@ function DayTotal({ meals }: { meals: Meal[] | undefined }) {
         </p>
         {goal !== null && <IconButton label="Editar meta" icon={PencilIcon} className="-mt-1 -mr-2" onClick={() => setEditing(true)} />}
       </div>
+      {macros && (
+        <div className="mt-3">
+          <MacroList macros={macros.macros} label="Macros do dia" />
+          {macros.missing > 0 && <p className="mt-1 text-sm">Soma só as refeições com macros ({plural(macros.missing, 'fica', 'ficam')} de fora).</p>}
+        </div>
+      )}
       <div className="mt-3">
         {goal === null ? (
           <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -104,7 +115,17 @@ function DayTotal({ meals }: { meals: Meal[] | undefined }) {
           <GoalBar total={total} goal={goal} />
         )}
       </div>
-      {editing && <GoalSheet goal={goal} onClose={() => setEditing(false)} />}
+      {editing && (
+        <GoalSheet
+          title="Meta diária de calorias"
+          label="Meta (kcal)"
+          goal={goal}
+          parse={parseKcal}
+          invalidMessage={`Digite um número de 1 a ${formatNumber(MAX_KCAL)}.`}
+          save={setGoal}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </section>
   )
 }

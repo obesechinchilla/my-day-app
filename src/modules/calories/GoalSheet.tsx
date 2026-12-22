@@ -1,30 +1,40 @@
 import { useState, type FormEvent } from 'react'
-import { formatNumber } from '@/shared/lib/text'
 import { Button, Sheet, TextField } from '@/shared/ui'
-import { MAX_KCAL, parseKcal, setGoal } from './data'
 
-export function GoalSheet({ goal, onClose }: { goal: number | null; onClose: () => void }) {
+interface GoalSheetProps {
+  title: string
+  label: string
+  /** Current goal, or null when there is none. */
+  goal: number | null
+  /** Returns null or zero for an invalid amount. */
+  parse: (text: string) => number | null
+  invalidMessage: string
+  save: (goal: number | null) => Promise<void>
+  onClose: () => void
+}
+
+export function GoalSheet({ title, label, goal, parse, invalidMessage, save, onClose }: GoalSheetProps) {
   const [text, setText] = useState(goal === null ? '' : String(goal))
   const [error, setError] = useState<string | null>(null)
 
-  async function save(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
-    const kcal = parseKcal(text)
-    if (!kcal) return setError(`Digite um número de 1 a ${formatNumber(MAX_KCAL)}.`)
-    await setGoal(kcal)
+    const next = parse(text)
+    if (!next) return setError(invalidMessage)
+    await save(next)
     onClose()
   }
 
   async function remove() {
-    await setGoal(null)
+    await save(null)
     onClose()
   }
 
   return (
-    <Sheet title="Meta diária" onClose={onClose}>
-      <form onSubmit={save} className="grid gap-4">
+    <Sheet title={title} onClose={onClose}>
+      <form onSubmit={submit} className="grid gap-4">
         <TextField
-          label="Meta (kcal)"
+          label={label}
           inputMode="numeric"
           enterKeyHint="done"
           data-autofocus

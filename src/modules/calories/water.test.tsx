@@ -5,7 +5,7 @@ import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
 import { TodaySummary } from './TodaySummary'
-import { addWater, deleteWater, formatWater, lastWaterMl, listWater, parseMl, totalWater } from './water'
+import { addWater, deleteWater, formatWater, getWaterGoal, lastWaterMl, listWater, parseMl, setWaterGoal, totalWater } from './water'
 import { WaterSection } from './WaterSection'
 
 const DAY = today()
@@ -71,4 +71,22 @@ it('repeats the last amount from the Today card', async () => {
   render(<TodaySummary />)
   await user.click(await button('Registrar 500 ml de água'))
   expect(await screen.findByText('Água: 1 L')).toBeVisible()
+})
+
+it('sets, shows, changes and removes the goal', async () => {
+  await addWater(DAY, 500)
+  render(<><WaterSection day={DAY} /><TodaySummary /></>)
+  await user.click(await button('Definir meta de água'))
+  await user.keyboard('10.001{Enter}')
+  expect(screen.getByRole('alert')).toBeVisible()
+  await user.clear(screen.getByLabelText('Meta (ml)'))
+  await user.keyboard('2.500{Enter}')
+  expect(await screen.findByText('Água: 500 ml de 2,5 L')).toBeVisible()
+  expect(screen.getAllByRole('progressbar', { name: 'Água do dia' })).toHaveLength(2)
+
+  await user.click(await button('Editar meta de água'))
+  await user.click(await button('Remover meta'))
+  expect(await button('Definir meta de água')).toBeVisible()
+  expect(await getWaterGoal()).toBeNull()
+  await expect(setWaterGoal(0)).rejects.toThrow(RangeError)
 })

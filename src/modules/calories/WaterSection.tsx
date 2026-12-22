@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import type { WaterEntry } from '@/shared/db'
 import type { Day } from '@/shared/lib/dates'
-import { plural } from '@/shared/lib/text'
+import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { Button, IconButton, showToast, TrashIcon, WaterIcon } from '@/shared/ui'
+import { Button, IconButton, PencilIcon, ProgressBar, showToast, TONES, TrashIcon, WaterIcon } from '@/shared/ui'
+import { GoalSheet } from './GoalSheet'
 import { registerWater } from './registerWater'
-import { deleteWater, formatWater, listWater, totalWater, WATER_PORTIONS } from './water'
+import { deleteWater, formatWater, getWaterGoal, listWater, MAX_WATER_GOAL_ML, parseMl, setWaterGoal, totalWater, WATER_PORTIONS } from './water'
 import { WaterSheet } from './WaterSheet'
 
 export function WaterSection({ day }: { day: Day }) {
   const entries = useLiveQuery(() => listWater(day), day)
+  const goal = useLiveQuery(getWaterGoal)
   const [asking, setAsking] = useState(false)
+  const [editingGoal, setEditingGoal] = useState(false)
+  const total = totalWater(entries ?? [])
 
   async function remove(entry: WaterEntry) {
     const undo = await deleteWater(entry.id)
@@ -24,8 +28,25 @@ export function WaterSection({ day }: { day: Day }) {
           <WaterIcon size={20} />
           Água
         </h2>
-        <p className="text-2xl font-extrabold tabular-nums">{entries && formatWater(totalWater(entries))}</p>
+        <div className="flex items-center gap-1">
+          <p className="text-right tabular-nums">
+            <span className="text-2xl font-extrabold">{entries && formatWater(total)}</span>
+            {goal && <span className="text-muted font-medium"> de {formatWater(goal)}</span>}
+          </p>
+          {goal && <IconButton label="Editar meta de água" icon={PencilIcon} className="-mr-2" onClick={() => setEditingGoal(true)} />}
+        </div>
       </div>
+      {goal && (
+        <div className="mb-4">
+          <ProgressBar
+            value={total}
+            max={goal}
+            label="Água do dia"
+            valueText={`${formatWater(total)} de ${formatWater(goal)}`}
+            fill={TONES.planner.strong}
+          />
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {WATER_PORTIONS.map((ml) => (
           <button
@@ -42,6 +63,11 @@ export function WaterSection({ day }: { day: Day }) {
       <Button variant="secondary" className="mt-2 w-full" onClick={() => setAsking(true)}>
         Outra quantidade
       </Button>
+      {goal === null && (
+        <Button variant="ghost" className="mt-1 w-full" onClick={() => setEditingGoal(true)}>
+          Definir meta de água
+        </Button>
+      )}
       {!!entries?.length && (
         <details className="mt-2">
           <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4">
@@ -62,6 +88,17 @@ export function WaterSection({ day }: { day: Day }) {
             ))}
           </ul>
         </details>
+      )}
+      {editingGoal && (
+        <GoalSheet
+          title="Meta diária de água"
+          label="Meta (ml)"
+          goal={goal ?? null}
+          parse={(text) => parseMl(text, MAX_WATER_GOAL_ML)}
+          invalidMessage={`Digite um número de 1 a ${formatNumber(MAX_WATER_GOAL_ML)}.`}
+          save={setWaterGoal}
+          onClose={() => setEditingGoal(false)}
+        />
       )}
       {asking && <WaterSheet day={day} onClose={() => setAsking(false)} />}
     </section>

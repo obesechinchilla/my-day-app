@@ -70,6 +70,19 @@ describe('migrations', () => {
     const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [note] } }))
     expect(backup.tables).toMatchObject({ notes: [note], water: [] })
   })
+  it('keeps meals from version 2, without a weight', async () => {
+    const meal = { id: 'm1', name: 'Almoço', kcal: 600, day: '2026-12-22', time: '12:00', createdAt: at }
+    const old = new AppDatabase('migration-weight', MIGRATIONS.filter((m) => m.version <= 2))
+    await old.table('meals').add(meal)
+    old.close()
+    const upgraded = new AppDatabase('migration-weight')
+    expect(await upgraded.meals.toArray()).toEqual([{ ...meal, weight: null }])
+    upgraded.close()
+    await Dexie.delete('migration-weight')
+
+    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 2, tables: { meals: [meal] } }))
+    expect(backup.tables.meals).toEqual([{ ...meal, weight: null }])
+  })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })
     const declared = Object.fromEntries(Object.entries(TABLES).map(([name, t]) => [name, t.indexes]))

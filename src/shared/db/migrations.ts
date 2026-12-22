@@ -28,6 +28,8 @@ export const BASE_INDEXES: Record<string, string> = {
 export const MIGRATIONS: Migration[] = [
   // Water log, a new empty table.
   { version: 2, indexes: { water: 'id, day, createdAt' } },
+  // Meals can be calculated from the weight of the food.
+  { version: 3, migrate: (dump) => ({ ...dump, meals: (dump.meals ?? []).map((meal) => ({ ...(meal as object), weight: null })) }) },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1
