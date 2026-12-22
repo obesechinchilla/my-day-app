@@ -17,8 +17,10 @@ let nextId = 1
  * A message takes the place of the earlier one of its `group`, for quick repeated actions that can also be undone on screen. */
 export function showToast(message: string, options: { undo?: () => unknown; waits?: boolean; group?: string } = {}) {
   // One earlier message stays while it still offers an undo, so a new action never takes it away.
-  const kept = store.get().filter((t) => t.undo && !(options.group && t.group === options.group)).slice(-1)
-  store.set([...kept, { id: nextId++, message, ...options, at: Date.now() }])
+  // So does one that waits for a panel to close, which is when most new messages come.
+  const earlier = store.get().filter((t) => !(options.group && t.group === options.group))
+  const [undo, waiting] = [earlier.findLast((t) => t.undo), earlier.findLast((t) => t.waits)]
+  store.set([...earlier.filter((t) => t === undo || t === waiting), { id: nextId++, message, ...options, at: Date.now() }])
 }
 
 /** For when an earlier undo no longer makes sense, e.g. after saving or replacing everything. */

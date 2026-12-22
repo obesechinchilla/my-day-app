@@ -14,7 +14,7 @@ export function UpdateSection() {
     setLooking(true)
     try {
       if (!(await findUpdate())) showToast('Você já tem a versão mais recente')
-      else if (replacedData.get() === null) return window.location.reload()
+      else if (!replacedData.get().length) return window.location.reload()
       else showToast('Há uma versão nova. Ela entra quando você fechar e abrir o app, e aí não dá mais para voltar aos dados de antes da importação.')
     } catch {
       showToast('Não foi possível procurar agora. Veja se há internet.')

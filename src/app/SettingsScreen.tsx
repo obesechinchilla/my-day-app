@@ -22,7 +22,8 @@ export function SettingsScreen() {
   const [pending, setPending] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
-  const replaced = replacedData.use()
+  const befores = replacedData.use()
+  const replaced = befores.at(-1)
   const [goingBack, setGoingBack] = useState(false)
 
   async function readFile(file: File) {
@@ -38,7 +39,7 @@ export function SettingsScreen() {
     await restoreBackup(before)
     // An undo of something done after the import would write into the data from before.
     clearToasts()
-    replacedData.set(null)
+    replacedData.set(befores.slice(0, -1))
     setGoingBack(false)
     showToast('Dados de antes de volta')
   }
@@ -52,8 +53,7 @@ export function SettingsScreen() {
       await restoreBackup(backup, { fromFile: true })
       // An undo from before would write into the imported data.
       clearToasts()
-      // After a wrong file and then the right one, it is the first "before" that has the person's own data.
-      replacedData.set(replacedData.get() ?? before)
+      replacedData.set([...replacedData.get(), before])
       showToast('Dados importados')
     } catch {
       setError('Não foi possível importar. Seus dados atuais não mudaram.')
@@ -139,7 +139,10 @@ export function SettingsScreen() {
 
       {replaced && goingBack && (
         <Sheet title="Voltar aos dados de antes?" onClose={() => setGoingBack(false)}>
-          <p>Volta tudo como estava antes da primeira importação. O que você registrou depois dela sai.</p>
+          <p>
+            Volta tudo como estava antes da última importação. O que você registrou depois dela sai.
+            {befores.length > 1 && ' Depois, dá para voltar também à importação anterior.'}
+          </p>
           <div className="mt-5 grid gap-2">
             <Button onClick={() => void putBack(replaced)}>Voltar aos dados de antes</Button>
             <Button variant="ghost" onClick={() => setGoingBack(false)}>
@@ -154,7 +157,7 @@ export function SettingsScreen() {
             A cópia{pending.exportedAt && !Number.isNaN(Date.parse(pending.exportedAt)) ? ` de ${new Date(pending.exportedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''} tem{' '}
             {plural(Object.values(pending.tables).reduce((n, rows) => n + rows.length, 0), 'registro', 'registros')}. Ela substitui tudo o que está aqui agora.
           </p>
-          {replaced && <p className="mt-2">Os dados de antes da primeira importação continuam guardados até você fechar o app.</p>}
+          {replaced && <p className="mt-2">Até você fechar o app, dá para voltar atrás em cada importação, uma por vez.</p>}
           <div className="mt-5 grid gap-2">
             <Button disabled={importing} onClick={() => void confirmImport(pending)}>Trocar pelos dados da cópia</Button>
             <Button variant="ghost" onClick={() => setPending(null)}>

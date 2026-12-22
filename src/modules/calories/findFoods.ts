@@ -3,6 +3,8 @@ import type { Food } from './data'
 import { EVERYDAY, FOODS } from './foods'
 import { withSynonyms } from './foodSynonyms'
 
+const isRaw = (name: string) => /\bcrua?\)?$/.test(name)
+
 /**
  * Foods with every typed word, in any order. The user's own come first and replace a listed one of the same name;
  * then an exact name, everyday foods and names that begin with the text.
@@ -14,8 +16,7 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
   if (!typed) return []
   const searches = withSynonyms(typed).map((text) => text.split(/\s+/))
   const rawRank = (original: string, name: string) => {
-    if (!/\bcrua?$/.test(name)) return 0
-    if (preferRaw) return 5
+    if (preferRaw || !isRaw(name)) return 0
     return EVERYDAY.has(original) ? 0 : -2
   }
   const rank = ({ food, name }: { food: Food; name: string }) =>
@@ -33,7 +34,11 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
   })
   const names = new Set(mine.map(({ name }) => name))
   const found = [...mine, ...matching(FOODS).filter(({ name }) => !names.has(name))]
-  // The sort keeps the order of equals, so the user's own still come first among them.
-  if (preferRaw) found.sort((a, b) => rank(b) - rank(a))
-  return found.slice(0, limit).map(({ food }) => food)
+  // The sort keeps the order of equals, so the user's own still come first among the raw and among the others.
+  if (preferRaw) found.sort((a, b) => Number(isRaw(b.name)) - Number(isRaw(a.name)))
+  const shown = found.slice(0, limit)
+  const [first] = mine
+  // Many raw ones must not push out what the person has eaten.
+  if (first && !shown.some((f) => mine.includes(f))) shown[shown.length - 1] = first
+  return shown.map(({ food }) => food)
 }

@@ -9,7 +9,7 @@ let ready = false
 /** Something is being typed, a panel is open or an undo is on offer (`data-keep-page`): a reload would lose it. */
 const isBusy = () =>
   // The data from before an import only exists in this page.
-  replacedData.get() !== null || document.querySelector('dialog[open], [data-keep-page]') !== null || document.activeElement?.matches('input, textarea, select') === true
+  replacedData.get().length > 0 || document.querySelector('dialog[open], [data-keep-page]') !== null || document.activeElement?.matches('input, textarea, select') === true
 
 /**
  * An app on the iPhone's Home Screen can stay in memory for days without loading the page again.

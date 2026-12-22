@@ -97,10 +97,16 @@ describe('settings', () => {
       await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual([id]))
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     }
+    await db.notes.add(note('written-after'))
     act(() => showToast('Nota excluída', { undo }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
-    await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['own']))
+    // One import at a time, so what is in between is never skipped.
+    for (const id of ['wrong', 'own']) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
+      await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual([id]))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    expect(screen.queryByRole('button', { name: 'Voltar aos dados de antes' })).toBeNull()
     await waitFor(() => expect(screen.queryByRole('button', { name: /Desfazer/ })).toBeNull())
   })
   it('explains a bad file and changes nothing', async () => {

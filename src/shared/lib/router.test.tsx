@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { BackLink, navigate, usePath } from './router'
 
 function Page() {
@@ -61,5 +61,23 @@ it('does not leave the app from the first screen, nor the same screen twice afte
   await back()
   await at('/lista')
   window.history.back()
+  await at('/hoje')
+})
+
+it('goes back once for two quick taps', async () => {
+  const goesBack = vi.spyOn(window.history, 'back')
+  render(<Page />)
+  navigate('/hoje')
+  await at('/hoje')
+  navigate('/lista')
+  await at('/lista')
+  navigate('/lista/1')
+  await at('/lista/1')
+  navigate('/lista', { replace: true })
+  navigate('/lista', { replace: true })
+  expect(goesBack).toHaveBeenCalledOnce()
+  await at('/lista')
+  navigate('/hoje', { replace: true })
+  expect(goesBack).toHaveBeenCalledTimes(2)
   await at('/hoje')
 })

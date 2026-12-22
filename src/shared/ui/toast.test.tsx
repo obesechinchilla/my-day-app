@@ -85,3 +85,11 @@ it('shows one message of a group at a time, and leaves the others', () => {
   act(() => showToast('Nota excluída', { undo: () => {} }))
   expect(screen.getByText('300 ml')).toBeInTheDocument()
 })
+
+it('does not lose a waiting message when saving closes the panel', () => {
+  render(<ToastHost />)
+  act(() => showToast('Descanso concluído', { waits: true }))
+  act(() => showToast('Registrado: Arroz', { undo: () => {} }))
+  expect(screen.getByText('Descanso concluído')).toBeInTheDocument()
+  expect(screen.getByText('Registrado: Arroz')).toBeInTheDocument()
+})

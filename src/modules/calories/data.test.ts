@@ -205,3 +205,13 @@ it('finds foods by everyday names', () => {
   // Every listed name of a synonym exists.
   for (const text of ['strogonoff', 'bife', 'macaxeira', 'jerimum', 'mexerica', 'bergamota', 'muçarela', 'pão de sal', 'cacetinho', 'coca-cola', 'espaguete']) expect(names(text)).not.toEqual([])
 })
+
+it('knows raw pasta, and keeps own foods in sight when cooking', () => {
+  const own = (name: string) => [{ name, kcalPer100g: 200, macrosPer100g: null }]
+  expect(findFoods('macarrao', [], 1, true)[0]?.name).toBe('Macarrão (cru)')
+  expect(findFoods('queijo', own('Meu queijo'), 5, true)[0]?.name).toBe('Meu queijo')
+  for (const [text, name] of [['frango', 'Frango da feira'], ['batata', 'Purê de batata pronto']] as const) {
+    expect(findFoods(text, own(name), 5, true).map((f) => f.name)).toContain(name)
+  }
+  expect(findFoods('arroz', own('Arroz da casa'), 1, true)[0]?.name).toBe('Arroz da casa')
+})

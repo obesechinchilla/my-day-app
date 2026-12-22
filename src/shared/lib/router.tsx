@@ -14,6 +14,14 @@ const previousPath = (): unknown => (window.history.state as { from?: unknown } 
 let shown = currentPath()
 // Nothing before the first screen. Marked, so coming back to it is not taken for a new entry.
 if (!window.history.state) window.history.replaceState({ from: null }, '')
+/** Going back takes a moment: a second tap meanwhile would go back twice. */
+let isGoingBack = false
+function goBack() {
+  if (isGoingBack) return
+  isGoingBack = true
+  window.history.back()
+}
+
 let isReplacing = false
 let replacedFrom: unknown
 
@@ -21,6 +29,7 @@ window.addEventListener('hashchange', () => {
   // A new entry has no state yet; one reached by going back or forward does.
   if (!window.history.state) window.history.replaceState({ from: isReplacing ? replacedFrom : shown }, '')
   isReplacing = false
+  isGoingBack = false
   shown = currentPath()
 })
 
@@ -30,7 +39,7 @@ export function navigate(path: string, options: { replace?: boolean } = {}) {
   if (options.replace) {
     if (path === currentPath()) return
     // Replacing would leave the same screen twice in a row, and the phone's "back" would seem to do nothing.
-    if (path === previousPath()) return window.history.back()
+    if (path === previousPath()) return goBack()
     isReplacing = true
     replacedFrom = previousPath()
     window.location.replace(`#${path}`)
@@ -49,7 +58,7 @@ export function BackLink({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttrib
       onClick={(event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || previousPath() !== to) return
         event.preventDefault()
-        window.history.back()
+        goBack()
       }}
       {...rest}
     />
