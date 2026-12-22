@@ -53,6 +53,8 @@ showToast('Nota excluída', { undo })
 
 Se um segundo toque não encontra mais nada para excluir, a função devolve `null` e nenhum aviso aparece: senão, o novo aviso tomaria o lugar do desfazer que funciona. Desfaça só o que a ação mudou, nunca restaure uma tabela inteira.
 
+Um desfazer que mexe em rascunho recebe uma função, `setDraft((agora) => ...)`: a tela pode ter sido fechada, reaberta e editada nesse meio-tempo. `showToast` aceita ainda `waits` (espera o painel aberto fechar) e `group` (troca o aviso anterior do mesmo grupo, para toques repetidos como os de água).
+
 ## Quando salvar falha
 
 O armazenamento pode encher ou o celular pode fechar o banco. Uma gravação que falha sem `catch` já mostra "Não foi possível salvar", no painel aberto ou como aviso. O módulo só precisa:
