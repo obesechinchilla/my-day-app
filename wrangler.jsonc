@@ -1,0 +1,6 @@
+{
+  // Static site only: Cloudflare serves the build folder, no server code.
+  "name": "my-day-app",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

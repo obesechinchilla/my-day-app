@@ -19,14 +19,14 @@ npm run dev
 
 ## Usar no celular
 
-O app é publicado pelo Cloudflare Pages, ligado ao repositório privado no GitHub. Cada push na branch `main` publica uma versão nova, mas só se todas as verificações passarem. Configuração do projeto no Cloudflare:
+O app é publicado pelo Cloudflare Workers, ligado ao repositório no GitHub e configurado em [wrangler.jsonc](wrangler.jsonc). Cada push na branch `main` publica uma versão nova, mas só se todas as verificações passarem. Configuração do projeto no Cloudflare:
 
 | Campo | Valor |
 |---|---|
-| Production branch | `main` |
-| Framework preset | `None` |
+| Project name | `my-day-app` |
 | Build command | `npm run typecheck && npm run lint && npm test && npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
+| Enable Preview builds | desligado |
 
 A versão do Node vem do arquivo `.node-version`.
 
