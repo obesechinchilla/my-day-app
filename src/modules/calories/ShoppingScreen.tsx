@@ -24,7 +24,9 @@ export function ShoppingScreen() {
     if (!name.trim()) return
     clearName('')
     try {
-      if (!(await addShoppingItem(name))) showToast(`${name.trim()} já está na lista`)
+      const added = await addShoppingItem(name)
+      // In a long list the new row is out of sight.
+      showToast(added ? 'Item adicionado' : `${name.trim()} já está na lista`)
     } catch {
       // The next item may already be in the field.
       if (!field.current?.value) setName(name)

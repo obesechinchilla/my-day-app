@@ -101,7 +101,7 @@ function PrepareSheet({ recipe, onClose }: { recipe: Recipe; onClose: () => void
 
   return (
     <Sheet title="Preparei marmitas" onClose={onClose}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p>
           <span className="block font-semibold">Quantas porções?</span>
           <span className="text-muted text-sm tabular-nums">{formatNumber(kcalByWeight(portionOf(recipe)))} kcal cada</span>

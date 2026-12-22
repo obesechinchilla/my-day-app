@@ -39,7 +39,9 @@ export function App() {
   const path = usePath()
   const main = useRef<HTMLElement>(null)
   const lastPath = useRef(path)
-  const [capturing, setCapturing] = useState(false)
+  /** Screen on which the quick note was opened. Going back closes it, and the text stays as a draft. */
+  const [capturingOn, setCapturingOn] = useState<string | null>(null)
+  if (capturingOn !== null && capturingOn !== path) setCapturingOn(null)
   const { title, screen } = resolve(path)
   useScrollMemory(path)
 
@@ -74,15 +76,15 @@ export function App() {
           type="button"
           aria-label="Anotar uma ideia"
           aria-haspopup="dialog"
-          onClick={() => setCapturing(true)}
+          onClick={() => setCapturingOn(path)}
           className="bg-ink text-canvas fixed right-3 bottom-[calc(0.25rem+env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-2xl transition-transform active:scale-95 md:right-8 md:bottom-8 md:size-14 md:shadow-lg"
         >
           <PencilIcon size={26} />
         </button>
       )}
-      {Capture && capturing && (
-        <Sheet title="Anotar uma ideia" onClose={() => setCapturing(false)}>
-          <Capture onDone={() => setCapturing(false)} />
+      {Capture && capturingOn === path && (
+        <Sheet title="Anotar uma ideia" onClose={() => setCapturingOn(null)}>
+          <Capture onDone={() => setCapturingOn(null)} />
         </Sheet>
       )}
       <ErrorBoundary silent resetKey={path}>

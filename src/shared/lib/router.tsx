@@ -8,15 +8,48 @@ function subscribe(notify: () => void) {
 
 const currentPath = () => window.location.hash.replace(/^#/, '') || '/'
 
+/** Kept in each entry of the browser history: the screen of the entry before it. */
+const previousPath = (): unknown => (window.history.state as { from?: unknown } | null)?.from
+
+let shown = currentPath()
+let isReplacing = false
+let replacedFrom: unknown
+
+window.addEventListener('hashchange', () => {
+  // A new entry has no state yet; one reached by going back or forward does.
+  if (!window.history.state) window.history.replaceState({ from: isReplacing ? replacedFrom : shown }, '')
+  isReplacing = false
+  shown = currentPath()
+})
+
 export const usePath = () => useSyncExternalStore(subscribe, currentPath)
 
 export function navigate(path: string, options: { replace?: boolean } = {}) {
-  if (options.replace) window.location.replace(`#${path}`)
-  else window.location.hash = path
+  if (options.replace) {
+    if (path === currentPath()) return
+    isReplacing = true
+    replacedFrom = previousPath()
+    window.location.replace(`#${path}`)
+  } else window.location.hash = path
 }
 
 export function Link({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
   return <a href={`#${to}`} {...rest} />
+}
+
+/** Link to the previous level. Coming from there it goes back, so the phone's own "back" does not return here later. */
+export function BackLink({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
+  return (
+    <Link
+      to={to}
+      onClick={(event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || previousPath() !== to) return
+        event.preventDefault()
+        window.history.back()
+      }}
+      {...rest}
+    />
+  )
 }
 
 /** Path segments after `route`, or null when `path` is outside it. */

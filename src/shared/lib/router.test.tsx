@@ -1,0 +1,46 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it } from 'vitest'
+import { BackLink, navigate, usePath } from './router'
+
+function Page() {
+  return (
+    <>
+      <p>{usePath()}</p>
+      <BackLink to="/lista">Voltar</BackLink>
+    </>
+  )
+}
+const at = (path: string) => waitFor(() => expect(screen.getByText(path)).toBeInTheDocument())
+const back = () => userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+
+it('goes back when the previous screen is the one above, so the phone does not return here', async () => {
+  render(<Page />)
+  navigate('/lista')
+  await at('/lista')
+  const entries = window.history.length
+  navigate('/lista/nova')
+  await at('/lista/nova')
+  await back()
+  await at('/lista')
+  // One entry ahead, reachable only with "forward".
+  expect(window.history.length).toBe(entries + 1)
+  window.history.back()
+  await at('/')
+})
+
+it('opens the screen above when it was not the previous one, also after a replaced screen', async () => {
+  render(<Page />)
+  navigate('/hoje')
+  await at('/hoje')
+  navigate('/lista/1')
+  await at('/lista/1')
+  navigate('/lista/2', { replace: true })
+  await at('/lista/2')
+  await back()
+  await at('/lista')
+  window.history.back()
+  await at('/lista/2')
+  window.history.back()
+  await at('/hoje')
+})

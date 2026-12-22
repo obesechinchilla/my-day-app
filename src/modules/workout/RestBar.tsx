@@ -4,10 +4,8 @@ import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { IconButton, SettingsIcon, Sheet, Switch, TONES } from '@/shared/ui'
 import { getRestSettings, setRestSetting, stepRestSeconds, type RestSettings } from './data'
+import { CHIME_LATE_MS, stopRestAway, watchRestAway } from './restAway'
 import { formatClock, REST_MAX, REST_STEP, restStatus, shiftRest } from './rest'
-
-/** Found out later than this (the phone was asleep): the chime would only confuse. */
-const CHIME_LATE_MS = 3000
 
 interface Rest {
   sessionId: string
@@ -19,6 +17,9 @@ interface Rest {
   startedBy?: string
 }
 
+/** End of the rest as last set, known at once also by a screen that is closing. */
+let currentEnd: number | null = null
+
 /** The rest of one workout. Kept on the device, so it survives a reload. */
 export function useRest(sessionId: string) {
   const [stored, save] = useDraft<Rest | null>('workout.rest', null)
@@ -28,6 +29,7 @@ export function useRest(sessionId: string) {
   /** Call it inside a tap: phones only allow the sound at the end if it is prepared there. */
   function set(endsAt: number | null, startedBy: string | undefined) {
     if (endsAt !== null && settings?.sound) prepareSound()
+    currentEnd = endsAt
     save({ sessionId, endsAt, setAt: Date.now(), startedBy })
   }
 
@@ -83,6 +85,16 @@ export function RestBar({ rest }: { rest: ReturnType<typeof useRest> }) {
     previousPhase.current = phase
   }, [phase, sound, late])
 
+  useEffect(() => {
+    currentEnd = endsAt
+  }, [endsAt])
+  useEffect(() => {
+    stopRestAway()
+    return () => {
+      if (currentEnd !== null) watchRestAway(currentEnd, sound)
+    }
+  }, [sound])
+
   const running = phase === 'running'
   const done = phase === 'done'
   const shown = running ? seconds : settings?.seconds
@@ -95,18 +107,18 @@ export function RestBar({ rest }: { rest: ReturnType<typeof useRest> }) {
   return (
     <section
       aria-label="Descanso"
-      className={`rounded-card sticky top-[max(0.5rem,env(safe-area-inset-top))] z-10 mb-3 flex min-h-15 items-center gap-1 border p-1.5 shadow-md md:max-w-sm ${
+      className={`rounded-card top-[max(0.5rem,env(safe-area-inset-top))] [@media(min-height:30rem)]:sticky z-10 mb-3 flex min-h-15 flex-wrap items-center justify-end gap-1 border p-1.5 shadow-md md:max-w-sm ${
         phase === 'idle' ? 'bg-surface border-line' : `${TONES.workout.soft} ${TONES.workout.ink} border-transparent`
       }`}
     >
       {!done && (
-        <p role="timer" className="min-w-0 flex-1 pl-1.5 leading-tight">
+        <p role="timer" className="min-w-min flex-1 pl-1.5 leading-tight">
           <span className="block text-xs font-semibold">Descanso</span>{' '}
           <span className="block text-xl font-bold tabular-nums">{shown === undefined ? '' : formatClock(shown)}</span>
         </p>
       )}
       {/* Always in the page, so screen readers announce the end, and only the end. */}
-      <p role="status" className={done ? 'min-w-0 flex-1 pl-1.5 font-bold' : 'sr-only'}>
+      <p role="status" className={done ? 'min-w-min flex-1 pl-1.5 font-bold' : 'sr-only'}>
         {done && 'Descanso concluído'}
       </p>
       <IconButton

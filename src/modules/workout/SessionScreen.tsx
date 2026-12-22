@@ -72,6 +72,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
       showToast('Marque pelo menos uma série para concluir')
       return
     }
+    rest.set(null)
     // The screen changes before this one learns that the workout is over.
     keepPlace(`/academia/treino/${session.id}`, false)
     const [done, total] = [countDone(session), countSets(session)]
@@ -83,6 +84,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   }
 
   async function remove() {
+    if (inProgress) rest.set(null)
     navigate('/academia', { replace: true })
     const undo = await deleteSession(session.id)
     if (inProgress) offerWaiting()
@@ -286,7 +288,7 @@ function NumberField({ label, inputMode, value, parse, onChange, onLeave }: Numb
       inputMode={inputMode}
       enterKeyHint="done"
       value={text}
-      aria-invalid={parse(text) === undefined || undefined}
+      error={parse(text) === undefined ? 'Número inválido' : null}
       onFocus={() => setIsFocused(true)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       onBlur={() => {

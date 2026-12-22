@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { playChime, prepareSound } from '@/shared/lib/sound'
 import { finishWorkout, getRestSettings, savePlan, setRestSetting, startWorkout, updateSet } from './data'
+import * as away from './restAway'
 import { Screen } from './Screen'
 
 vi.mock('@/shared/lib/sound', () => ({ playChime: vi.fn(), prepareSound: vi.fn() }))
@@ -138,4 +139,18 @@ it('stops when the set that started it is unmarked, not another one', async () =
   expect(skip()).toBeInTheDocument()
   await user.click(mark(2))
   expect(skip()).toBeNull()
+})
+
+it('keeps watching the rest after leaving the screen, but not after finishing', async () => {
+  const watch = vi.spyOn(away, 'watchRestAway')
+  const user = await open()
+  await user.click(mark(1))
+  cleanup()
+  expect(watch).toHaveBeenLastCalledWith(expect.any(Number), false)
+  watch.mockClear()
+  const again = await open()
+  await again.click(screen.getByRole('button', { name: 'Concluir treino' }))
+  await waitFor(async () => expect(window.location.hash).toBe('#/academia'))
+  cleanup()
+  expect(watch).not.toHaveBeenCalled()
 })

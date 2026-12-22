@@ -69,6 +69,8 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
+    /* What gets the focus never stays behind the bottom bar. */
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
   body {
     @apply bg-canvas text-ink font-sans antialiased;

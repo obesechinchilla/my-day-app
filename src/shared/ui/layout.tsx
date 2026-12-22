@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from '@/shared/lib/router'
+import { BackLink } from '@/shared/lib/router'
 import { ChevronLeftIcon } from './icons'
 
 interface PageHeaderProps {
@@ -15,9 +15,9 @@ export function PageHeader({ title, back, children }: PageHeaderProps) {
   return (
     <header className="mb-4 flex min-h-12 items-center gap-1">
       {back && (
-        <Link to={back} aria-label="Voltar" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full">
+        <BackLink to={back} aria-label="Voltar" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full">
           <ChevronLeftIcon />
-        </Link>
+        </BackLink>
       )}
       <h1 className="min-w-0 flex-1 text-3xl font-extrabold tracking-tight break-words">{title}</h1>
       {children}

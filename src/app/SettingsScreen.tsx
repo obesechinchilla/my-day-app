@@ -9,6 +9,7 @@ import { Button, clearToasts, PageHeader, Sheet, showToast, Switch } from '@/sha
 import { BackupButton } from './BackupButton'
 import { playRewardSound, SOUND_KEY } from './sound'
 import { UpdateSection } from './UpdateSection'
+import { replacedData } from './replacedData'
 import { setTheme, useTheme, type Theme } from './theme'
 
 const THEMES: [Theme, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
@@ -21,8 +22,7 @@ export function SettingsScreen() {
   const [pending, setPending] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
-  /** What an import replaced. Stays until this screen is left. */
-  const [replaced, setReplaced] = useState<Backup | null>(null)
+  const replaced = replacedData.use()
   const [goingBack, setGoingBack] = useState(false)
 
   async function readFile(file: File) {
@@ -36,7 +36,7 @@ export function SettingsScreen() {
 
   async function putBack(before: Backup) {
     await restoreBackup(before)
-    setReplaced(null)
+    replacedData.set(null)
     setGoingBack(false)
     showToast('Dados de antes de volta')
   }
@@ -50,7 +50,7 @@ export function SettingsScreen() {
       await restoreBackup(backup, { fromFile: true })
       // An undo from before would write into the imported data.
       clearToasts()
-      setReplaced(before)
+      replacedData.set(before)
       showToast('Dados importados')
     } catch {
       setError('Não foi possível importar. Seus dados atuais não mudaram.')
@@ -93,7 +93,7 @@ export function SettingsScreen() {
             />
           </div>
           {replaced && (
-            <Button variant="ghost" className="mt-2" data-keep-page onClick={() => setGoingBack(true)}>
+            <Button variant="ghost" className="mt-2" onClick={() => setGoingBack(true)}>
               Voltar aos dados de antes
             </Button>
           )}

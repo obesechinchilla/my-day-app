@@ -35,7 +35,11 @@ export function AddTask({ day }: { day: Day }) {
     const { title, time } = draft
     try {
       if (weekdays.length) await saveRepeat(title, time)
-      else await addTask({ title, time, day })
+      else {
+        await addTask({ title, time, day })
+        // In a long list the new row is out of sight.
+        showToast('Tarefa adicionada')
+      }
     } catch {
       setDraft(draft)
       setShowTime(draft.time !== '')

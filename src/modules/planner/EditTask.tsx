@@ -180,7 +180,7 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
             Não deu certo agora. Tente de novo.
           </p>
         )}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button variant="danger" icon={TrashIcon} onClick={remove}>
             Excluir
           </Button>

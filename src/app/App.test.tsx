@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createBackup, db } from '@/shared/db'
 import { recordAction } from '@/shared/gamification'
 import { nowIso } from '@/shared/lib/dates'
+import { navigate } from '@/shared/lib/router'
 import { App } from './App'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
@@ -25,6 +26,16 @@ describe('navigation', () => {
     window.location.hash = '/nada'
     render(<App />)
     expect(await screen.findByRole('link', { name: 'Ir para Hoje' })).toBeVisible()
+  })
+  it('closes quick capture when the screen changes, keeping the text', async () => {
+    window.location.hash = '/calorias'
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Anotar uma ideia' }))
+    await userEvent.keyboard('meia ideia')
+    act(() => navigate('/notas'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Anotar uma ideia' }))
+    expect(screen.getByRole('textbox', { name: 'Nota' })).toHaveValue('meia ideia')
   })
   it('opens quick capture with one tap from any screen, focused on the text', async () => {
     window.location.hash = '/ajustes'
@@ -60,6 +71,10 @@ describe('settings', () => {
     await upload(text)
     await userEvent.click(await screen.findByRole('button', { name: 'Trocar pelos dados da cópia' }))
     await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['from-backup']))
+    // Looking around first does not take the way back away.
+    act(() => navigate('/'))
+    await screen.findByRole('heading', { level: 1, name: 'Hoje' })
+    act(() => navigate('/ajustes'))
     await userEvent.click(await screen.findByRole('button', { name: 'Voltar aos dados de antes' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar aos dados de antes' }))
     await waitFor(async () => expect(await db.notes.toCollection().primaryKeys()).toEqual(['current']))

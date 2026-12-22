@@ -31,7 +31,7 @@ export function WeekdayPicker({ value, error, onChange }: WeekdayPickerProps) {
               aria-label={d.name}
               aria-pressed={on}
               onClick={() => onChange(on ? value.filter((v) => v !== d.value) : [...value, d.value])}
-              className={`min-h-11 min-w-11 rounded-xl border font-semibold ${color(on)}`}
+              className={`min-h-11 min-w-0 rounded-xl border font-semibold ${color(on)}`}
             >
               {d.letter}
             </button>
