@@ -44,6 +44,16 @@ export async function addToShopping(entries: { name: string; grams: number | nul
   })
 }
 
+/** Adds one typed item. False when it is already there to buy, and nothing changes. */
+export function addShoppingItem(name: string): Promise<boolean> {
+  return db.transaction('rw', db.shoppingItems, async () => {
+    const known = await db.shoppingItems.filter((i) => i.checkedAt === null && normalize(i.name) === normalize(name)).count()
+    if (known) return false
+    await addToShopping([{ name, grams: null }])
+    return true
+  })
+}
+
 /** `times` is how many times each recipe will be made. */
 export const addRecipesToShopping = (choices: { recipe: Recipe; times: number }[]) =>
   addToShopping(choices.flatMap(({ recipe, times }) => recipe.ingredients.map((i) => ({ name: i.name, grams: i.grams * times }))))
@@ -52,17 +62,23 @@ export async function setChecked(id: string, checked: boolean): Promise<void> {
   await db.shoppingItems.update(id, { checkedAt: checked ? nowIso() : null })
 }
 
-export async function deleteShoppingItem(id: string): Promise<() => Promise<void>> {
-  const item = await db.shoppingItems.get(id)
-  await db.shoppingItems.delete(id)
-  return async () => {
-    if (item) await db.shoppingItems.put(item)
-  }
+/** Returns the undo, or null when it was already deleted. */
+export async function deleteShoppingItem(id: string): Promise<(() => Promise<void>) | null> {
+  return db.transaction('rw', db.shoppingItems, async () => {
+    const item = await db.shoppingItems.get(id)
+    if (!item) return null
+    await db.shoppingItems.delete(id)
+    return async () => {
+      await db.shoppingItems.put(item)
+    }
+  })
 }
 
-export async function clearChecked(): Promise<() => Promise<void>> {
+/** Returns the undo, or null when nothing was checked. */
+export async function clearChecked(): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.shoppingItems, async () => {
     const checked = (await db.shoppingItems.toArray()).filter((i) => i.checkedAt !== null)
+    if (!checked.length) return null
     await db.shoppingItems.bulkDelete(checked.map((i) => i.id))
     return async () => {
       await db.shoppingItems.bulkPut(checked)

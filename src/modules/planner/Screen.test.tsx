@@ -1,11 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
-import { addTask, listTasks } from './data'
+import { addRepeat, addTask, listTasks } from './data'
+import { EVERY_DAY } from './repeats'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
 
@@ -96,8 +97,8 @@ it('brings tasks from earlier days to today', async () => {
   await addTask({ title: 'Outra', day: addDays(today(), -1) })
   render(<Planner />)
   const block = await screen.findByRole('region', { name: 'De dias anteriores' })
-  expect(block).toHaveTextContent('2 tarefas')
-  await user.click(within(block).getByRole('button'))
+  expect(within(block).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['AntigaHoje', 'OutraHoje'])
+  await user.click(within(block).getByRole('button', { name: 'Trazer todas para hoje' }))
   await waitFor(async () => expect(within(await openList()).getAllByRole('listitem')).toHaveLength(2))
   expect(screen.queryByRole('region', { name: 'De dias anteriores' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Desfazer' }))
@@ -113,4 +114,100 @@ it('completes from the summary', async () => {
   await user.click(screen.getAllByRole('checkbox')[0]!)
   expect(await screen.findByText('1 de 4 concluídas')).toBeVisible()
   expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+})
+
+it('brings one earlier task, and lists up to five', async () => {
+  const user = userEvent.setup()
+  for (let n = 1; n <= 7; n++) await addTask({ title: `T${n}`, day: addDays(today(), -n) })
+  render(<Planner />)
+  const block = await screen.findByRole('region', { name: 'De dias anteriores' })
+  expect(within(block).getAllByRole('listitem')).toHaveLength(5)
+  expect(within(block).getByText('e mais 2 tarefas')).toBeVisible()
+  await user.click(within(block).getByRole('button', { name: 'Trazer para hoje: T7' }))
+  expect(await screen.findByText('Tarefa movida para hoje')).toBeVisible()
+  expect((await listTasks(today())).map((t) => t.title)).toEqual(['T7'])
+  expect(await within(block).findByText('e mais 1 tarefa')).toBeVisible()
+})
+
+it('ignores a double tap that lands on the next task', async () => {
+  for (const title of ['a', 'b']) await addTask({ title, day: today() })
+  render(<TodaySummary />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Concluir a' }), { detail: 1 })
+  expect(await screen.findByText('1 de 2 concluídas')).toBeVisible()
+  const next = screen.getByRole('checkbox', { name: 'Concluir b' })
+  fireEvent.click(next, { detail: 2 })
+  await new Promise((resolve) => setTimeout(resolve, 450))
+  expect(screen.getByText('1 de 2 concluídas')).toBeVisible()
+  expect(next).not.toHaveFocus()
+  fireEvent.click(next, { detail: 1 })
+  expect(await screen.findByText('Tudo feito por hoje!')).toBeVisible()
+})
+
+it('moves the focus to the next task when completing with the keyboard', async () => {
+  const user = userEvent.setup()
+  for (const title of ['a', 'b']) await addTask({ title, day: today() })
+  render(<Planner />)
+  ;(await screen.findByRole('checkbox', { name: 'Concluir a' })).focus()
+  await user.keyboard(' ')
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Concluir b' })).toHaveFocus())
+  expect(within(await doneList()).getByText('a')).toBeVisible()
+})
+
+it('undoes a completion from the summary, and counts earlier tasks', async () => {
+  const user = userEvent.setup()
+  await addTask({ title: 'Ler', day: today() })
+  await addTask({ title: 'Antiga', day: addDays(today(), -1) })
+  render(
+    <>
+      <TodaySummary />
+      <ToastHost />
+    </>,
+  )
+  expect(await screen.findByText('1 tarefa de dias anteriores')).toBeVisible()
+  await user.click(screen.getByRole('checkbox', { name: 'Concluir Ler' }))
+  await user.click(await screen.findByRole('button', { name: 'Desfazer' }))
+  expect(await screen.findByText('0 de 1 concluída')).toBeVisible()
+  expect(await listEvents()).toEqual([])
+})
+
+it('warns about edits left unsaved and discards them', async () => {
+  const user = userEvent.setup()
+  await addTask({ title: 'Dentista', day: today() })
+  render(<Planner />)
+  const open = async () => user.click(await screen.findByRole('button', { name: 'Editar Dentista' }))
+  await open()
+  await user.type(screen.getByLabelText('Título'), ' às 10')
+  expect(screen.queryByText('Alterações não salvas')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Fechar' }))
+
+  await open()
+  expect(screen.getByText('Alterações não salvas')).toBeVisible()
+  expect(screen.getByLabelText('Título')).toHaveValue('Dentista às 10')
+  await user.click(screen.getByRole('button', { name: 'Descartar alterações' }))
+  expect(screen.getByLabelText('Título')).toHaveValue('Dentista')
+  expect(screen.queryByText('Alterações não salvas')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Fechar' }))
+  await open()
+  expect(screen.queryByText('Alterações não salvas')).toBeNull()
+})
+
+it('keeps the undo when Excluir is tapped twice', async () => {
+  const user = userEvent.setup()
+  await addTask({ title: 'Ler', day: today() })
+  render(<Planner />)
+  await user.click(await screen.findByRole('button', { name: 'Editar Ler' }))
+  const remove = screen.getByRole('button', { name: 'Excluir' })
+  fireEvent.click(remove)
+  fireEvent.click(remove)
+  await user.click(await screen.findByRole('button', { name: 'Desfazer' }))
+  await waitFor(async () => expect(await listTasks(today())).toHaveLength(1))
+})
+
+it('says when the task moved to a day where it already repeats', async () => {
+  const user = userEvent.setup()
+  await addRepeat({ title: 'Ler', day: today() }, EVERY_DAY)
+  render(<Planner />)
+  await user.click(await screen.findByRole('button', { name: 'Passar para amanhã: Ler' }))
+  expect(await screen.findByText('Amanhã ela já se repete. Ficaram duas.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Desfazer' })).toBeVisible()
 })

@@ -23,17 +23,19 @@ import {
 } from './data'
 import { RestBar, useRest } from './RestBar'
 
-/** Runs an undo that brings a workout back, then opens it. */
+/** Runs an undo that brings a workout back, then opens it. When refused, the undo stays at hand. */
 async function bringBack(id: string, undo: () => Promise<boolean>) {
   if (await undo()) navigate(`/academia/treino/${id}`)
-  else showToast('Conclua primeiro o treino em andamento')
+  else showToast('Conclua primeiro o treino em andamento', { undo: () => bringBack(id, undo) })
 }
+
+const KEEP_ONE_DONE = 'O treino precisa de uma série feita. Para apagá-lo, use Excluir treino.'
 
 /** A workout in progress, or a finished one to look at and correct. Every change is saved at once. */
 export function SessionScreen({ session }: { session: WorkoutSession }) {
   const today = useToday()
   const previous = useLiveQuery(
-    () => previousSets(session.exercises.map((e) => e.exerciseId), session.startedAt),
+    () => previousSets(session.exercises.map((e) => ({ id: e.exerciseId, name: e.name })), session.startedAt),
     session.id,
   )
   const rest = useRest(session.id)
@@ -41,10 +43,11 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   const status = inProgress ? 'Em andamento' : formatDay(session.day, today)
 
   /** Runs inside the tap. After the last set of the workout there is nothing to rest for. */
-  function handleMarked() {
+  function handleMarked(setId: string, done: boolean) {
     if (!inProgress) return
-    if (countDone(session) + 1 >= countSets(session)) rest.set(null)
-    else if (rest.settings?.auto) rest.start()
+    if (!done) rest.cancelFrom(setId)
+    else if (countDone(session) + 1 >= countSets(session)) rest.set(null)
+    else if (rest.settings?.auto) rest.start(setId)
   }
 
   async function finish() {
@@ -52,7 +55,10 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
       showToast('Marque pelo menos uma série para concluir')
       return
     }
-    showToast('Treino concluído', { undo: () => bringBack(session.id, () => reopenWorkout(session.id)) })
+    const [done, total] = [countDone(session), countSets(session)]
+    // Sets that were typed but not marked don't count: say it while it is easy to undo.
+    const text = done < total ? `Treino concluído, ${done} de ${plural(total, 'série marcada', 'séries marcadas')}` : 'Treino concluído'
+    showToast(text, { undo: () => bringBack(session.id, () => reopenWorkout(session.id)) })
     navigate('/academia', { replace: true })
   }
 
@@ -100,7 +106,7 @@ interface ExerciseCardProps {
   sessionId: string
   exercise: SessionExercise
   previous?: SessionSet[]
-  onMarked: () => void
+  onMarked: (setId: string, done: boolean) => void
 }
 
 const ROW = 'grid grid-cols-[1.25rem_1fr_1fr_3.5rem] items-center gap-2'
@@ -110,7 +116,13 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
 
   async function removeSet() {
     const undo = await removeLastSet(sessionId, exerciseId)
-    showToast('Série removida', { undo })
+    if (undo) showToast('Série removida', { undo })
+    else showToast(KEEP_ONE_DONE)
+  }
+
+  async function change(index: number, patch: Partial<SessionSet>) {
+    if (patch.done !== undefined) onMarked(`${exerciseId}:${index}`, patch.done)
+    if (!(await updateSet(sessionId, exerciseId, index, patch))) showToast(KEEP_ONE_DONE)
   }
 
   return (
@@ -139,10 +151,7 @@ function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardP
             set={set}
             number={index + 1}
             exerciseName={name}
-            onChange={(patch) => {
-              if (patch.done) onMarked()
-              void updateSet(sessionId, exerciseId, index, patch)
-            }}
+            onChange={(patch) => change(index, patch)}
           />
         ))}
       </ol>

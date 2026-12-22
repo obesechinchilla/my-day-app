@@ -8,6 +8,9 @@ import { TodaySummary } from './TodaySummary'
 import { addWater, deleteWater, formatWater, getWaterGoal, lastWaterMl, listWater, parseMl, setWaterGoal, totalWater } from './water'
 import { WaterSection } from './WaterSection'
 
+/** The text of a whole line, even when part of it is only for screen readers. */
+const line = (text: string) => (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === text
+
 const DAY = today()
 const YESTERDAY = addDays(DAY, -1)
 const user = userEvent.setup()
@@ -28,7 +31,8 @@ it('removes the entry and its XP, and undo restores both', async () => {
   expect(before[1]).toMatchObject([{ action: 'calories.water', recordId: id }])
   const undo = await deleteWater(id)
   expect([await listWater(DAY), await listEvents()]).toEqual([[], []])
-  await undo()
+  expect(await deleteWater(id)).toBeNull()
+  await undo!()
   expect([await listWater(DAY), await listEvents()]).toEqual(before)
 })
 
@@ -66,11 +70,17 @@ it('registers with one tap, with another amount, and deletes with undo', async (
   await waitFor(async () => expect(await listWater(DAY)).toMatchObject([{ ml: 300 }]))
 })
 
+it('says the day when it is not today', async () => {
+  render(<><WaterSection day={YESTERDAY} /><ToastHost /></>)
+  await user.click(await button('Registrar 200 ml de água'))
+  expect(await screen.findByText('Água registrada ontem: 200 ml')).toBeVisible()
+})
+
 it('repeats the last amount from the Today card', async () => {
   await addWater(DAY, 500)
   render(<TodaySummary />)
   await user.click(await button('Registrar 500 ml de água'))
-  expect(await screen.findByText('Água: 1 L')).toBeVisible()
+  expect(await screen.findByText(line('Água: 1 L'))).toBeVisible()
 })
 
 it('sets, shows, changes and removes the goal', async () => {
@@ -81,7 +91,7 @@ it('sets, shows, changes and removes the goal', async () => {
   expect(screen.getByRole('alert')).toBeVisible()
   await user.clear(screen.getByLabelText('Meta (ml)'))
   await user.keyboard('2.500{Enter}')
-  expect(await screen.findByText('Água: 500 ml de 2,5 L')).toBeVisible()
+  expect(await screen.findByText(line('Água: 500 ml de 2,5 L'))).toBeVisible()
   expect(screen.getAllByRole('progressbar', { name: 'Água do dia' })).toHaveLength(2)
 
   await user.click(await button('Editar meta de água'))

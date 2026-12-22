@@ -37,9 +37,12 @@ export async function listTasks(day: Day): Promise<Task[]> {
   return sortTasks(await db.tasks.where('day').equals(day).toArray())
 }
 
-/** Open single tasks from days before `today`. Repeating ones come back by themselves, so they never pile up. */
+/**
+ * Open tasks from days before `today`. Occurrences still on the day of their rule are left out: they come
+ * back by themselves, so they never pile up. One moved by hand, or the task that started a rule, does not.
+ */
 export function listOverdue(today: Day): Promise<Task[]> {
-  return db.tasks.where('day').below(today).filter((t) => !t.completedAt && t.repeatId === null).toArray()
+  return db.tasks.where('day').below(today).filter((t) => !t.completedAt && originDay(t) !== t.day).toArray()
 }
 
 export async function addTask(fields: TaskFields): Promise<Task> {
@@ -72,6 +75,17 @@ export async function moveTasks(ids: string[], day: Day): Promise<() => Promise<
     const tasks = await db.tasks.where('id').anyOf(ids).toArray()
     await setDays(new Map(tasks.map((t) => [t.id, day])))
     return () => setDays(new Map(tasks.map((t) => [t.id, t.day])))
+  })
+}
+
+/** Whether the rule of the task has its own occurrence on `day`, so there are two of them there. */
+export function hasTwinOn(id: string, day: Day): Promise<boolean> {
+  return db.transaction('r', db.tasks, db.taskRepeats, async () => {
+    const task = await db.tasks.get(id)
+    const repeat = task?.repeatId && (await db.taskRepeats.get(task.repeatId))
+    if (!repeat || occurrenceId(repeat, day) === id) return false
+    const twin = await db.tasks.get(occurrenceId(repeat, day))
+    return twin ? twin.day === day : occursOn(repeat, day)
   })
 }
 
@@ -172,9 +186,15 @@ export async function addRepeat(fields: TaskFields, weekdays: number[]): Promise
   return repeat
 }
 
-/** Saves a single task and makes it the first of a new rule. It keeps its id (and XP), so its day is skipped. */
+/**
+ * Saves a single task and makes it the first of a new rule. It keeps its id (and XP), so its day is skipped.
+ * Does nothing if the task already has a rule going on, so it is safe to repeat.
+ */
 export function startRepeating(id: string, fields: TaskFields, weekdays: number[]): Promise<void> {
   return db.transaction('rw', db.tasks, db.taskRepeats, async () => {
+    const task = await db.tasks.get(id)
+    const current = task?.repeatId && (await db.taskRepeats.get(task.repeatId))
+    if (!task || (current && current.endDay === null)) return
     const repeat = newRepeat(fields, weekdays, [fields.day])
     await db.taskRepeats.add(repeat)
     await db.tasks.update(id, { ...clean(fields), repeatId: repeat.id })

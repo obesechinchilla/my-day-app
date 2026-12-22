@@ -8,6 +8,7 @@ import {
   createOccurrences,
   deleteTask,
   getDayPlan,
+  hasTwinOn,
   listOverdue,
   listTasks,
   moveTasks,
@@ -201,4 +202,41 @@ it('gives XP only for completing, once per occurrence', async () => {
   await setTaskDone(id(0), true)
   await setTaskDone(id(1), true)
   expect((await listEvents()).map((e) => e.recordId).sort()).toEqual([id(0), id(1)])
+})
+
+it('lists as overdue a moved occurrence and the task that started a rule', async () => {
+  const { id } = await repeating([2])
+  await moveTasks([id(0)], day(1))
+  const first = await addTask({ title: 'Conta', day: TODAY })
+  await startRepeating(first.id, { title: 'Conta', day: TODAY }, [2])
+  at(day(2))
+  expect((await listOverdue(day(2))).map((t) => t.title)).toEqual(['Conta', 'Ler'])
+  await moveTasks([id(0)], day(2))
+  expect((await listOverdue(day(2))).map((t) => t.title)).toEqual(['Conta'])
+})
+
+it('starts a single rule even when asked twice at once', async () => {
+  const task = await addTask({ title: 'Ler', day: TODAY })
+  const start = () => startRepeating(task.id, { title: 'Ler', day: TODAY }, EVERY_DAY)
+  await Promise.all([start(), start()])
+  await createOccurrences(day(1))
+  expect(await db.taskRepeats.count()).toBe(1)
+  expect(await titles(day(1))).toEqual(['Ler'])
+  // A completed task stays when its rule ends, and can start another.
+  await setTaskDone(task.id, true)
+  await stopRepeat((await db.taskRepeats.toArray())[0]!.id)
+  await start()
+  expect(await db.taskRepeats.count()).toBe(2)
+})
+
+it('knows when a day already has the same repeating task', async () => {
+  const { id } = await repeating([2, 3], 2)
+  await moveTasks([id(0)], day(1))
+  expect(await hasTwinOn(id(0), day(1))).toBe(true)
+  expect(await hasTwinOn(id(0), TODAY)).toBe(false)
+  expect(await hasTwinOn(id(0), day(2))).toBe(false)
+  await moveTasks([id(1)], day(3))
+  expect(await hasTwinOn(id(0), day(1))).toBe(false)
+  const single = await addTask({ title: 'Outra', day: TODAY })
+  expect(await hasTwinOn(single.id, day(1))).toBe(false)
 })

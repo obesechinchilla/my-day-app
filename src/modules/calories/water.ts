@@ -54,15 +54,16 @@ export async function addWater(day: Day, ml: number): Promise<string> {
   return entry.id
 }
 
-/** Returns the function that brings the entry and its XP back. */
-export async function deleteWater(id: string): Promise<() => Promise<void>> {
+/** Returns the function that brings the entry and its XP back, or null when it was already deleted. */
+export async function deleteWater(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.water, db.xpEvents, async () => {
     const entry = await db.water.get(id)
+    if (!entry) return null
     await db.water.delete(id)
     const events = await removeRecordEvents(id)
     return () =>
       db.transaction('rw', db.water, db.xpEvents, async () => {
-        if (entry) await db.water.put(entry)
+        await db.water.put(entry)
         await restoreEvents(events)
       })
   })

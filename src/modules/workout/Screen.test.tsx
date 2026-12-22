@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { listEvents } from '@/shared/gamification'
 import { matchRoute, navigate, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
-import { listPlans, listSessions, savePlan, startWorkout } from './data'
+import { finishWorkout, listPlans, listSessions, savePlan, startWorkout, updateSet } from './data'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
 
@@ -98,4 +98,56 @@ it('summarises the workout in progress on "Hoje"', async () => {
   await savePlan(plan)
   await startWorkout('A')
   expect(await screen.findByText('0 de 2 séries')).toBeInTheDocument()
+})
+
+it('says how many sets were marked when some were not', async () => {
+  await savePlan(plan)
+  const { session } = (await startWorkout('A'))!
+  await updateSet(session.id, 'e', 0, { done: true })
+  const user = open(`/academia/treino/${session.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Concluir treino' }))
+  expect(await screen.findByText('Treino concluído, 1 de 2 séries marcadas')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument()
+})
+
+it('refuses to unmark the only done set of a finished workout', async () => {
+  await savePlan(plan)
+  const { session } = (await startWorkout('A'))!
+  await updateSet(session.id, 'e', 1, { done: true })
+  await finishWorkout(session.id)
+  const user = open(`/academia/treino/${session.id}`)
+  const done = await screen.findByRole('button', { name: 'Feita, série 2 de Supino' })
+  await user.click(done)
+  expect(await screen.findByText(/^O treino precisa de uma série feita/)).toBeInTheDocument()
+  expect(done).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'Remover última série de Supino' }))
+  expect(await screen.findByText(/^O treino precisa de uma série feita/)).toBeInTheDocument()
+  expect((await listSessions())[0]!.exercises[0]!.sets).toHaveLength(2)
+  expect(await listEvents()).toHaveLength(1)
+})
+
+it('keeps the undo of a discarded workout while another is under way', async () => {
+  await savePlan(plan)
+  const first = (await startWorkout('A'))!.session
+  await updateSet(first.id, 'e', 0, { done: true })
+  const user = open(`/academia/treino/${first.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Descartar treino' }))
+  await screen.findByText('Treino descartado')
+  const second = (await startWorkout('A'))!.session
+  await updateSet(second.id, 'e', 0, { done: true })
+
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await screen.findByText('Conclua primeiro o treino em andamento')
+  await finishWorkout(second.id)
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await waitFor(async () => expect((await listSessions()).map((s) => s.id)).toContain(first.id))
+})
+
+it('explains the values of a plan only when editing it', async () => {
+  await savePlan(plan)
+  open('/academia/ficha/A')
+  expect(await screen.findByText(/^Repetições e carga valem só no primeiro treino/)).toBeInTheDocument()
+  navigate('/academia/ficha/nova')
+  expect(await screen.findByRole('heading', { name: 'Nova ficha' })).toBeInTheDocument()
+  expect(screen.queryByText(/^Repetições e carga valem/)).toBeNull()
 })

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { Task, TaskRepeat } from '@/shared/db'
-import { formatDay, type Day } from '@/shared/lib/dates'
+import type { Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
-import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
+import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { deleteTask, startRepeating, stopRepeat, updateFromTask, updateTask, type TaskFields } from './data'
-import { repeatText } from './repeats'
+import { movedText } from './movedText'
+import { repeatText, sameDays } from './repeats'
 import { WeekdayPicker } from './WeekdayPicker'
 
 interface Draft extends Partial<TaskFields> {
@@ -26,22 +27,45 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`planner.edit.${task.id}`, {})
   const [error, setError] = useState<string | null>(null)
   const [weekdaysError, setWeekdaysError] = useState(false)
+  const [failed, setFailed] = useState(false)
   const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time }
   const weekdays = draft.weekdays ?? repeat?.weekdays ?? []
   const next = Boolean(repeat && draft.next)
   const showWeekdays = repeat ? next : draft.weekdays !== undefined
 
-  async function save(event: FormEvent) {
+  const isChanged =
+    fields.title !== task.title ||
+    fields.day !== task.day ||
+    (fields.time || null) !== task.time ||
+    next ||
+    (draft.weekdays !== undefined && !sameDays(draft.weekdays, repeat?.weekdays ?? []))
+  /** A second tap before the panel closes must not run anything again. Released only to try again. */
+  const busy = useRef(false)
+  async function once(action: () => Promise<void>) {
+    if (busy.current) return
+    busy.current = true
+    setFailed(false)
+    try {
+      await action()
+    } catch {
+      busy.current = false
+      setFailed(true)
+    }
+  }
+
+  function save(event: FormEvent) {
     event.preventDefault()
     if (!fields.title.trim()) return setError('Escreva um título para a tarefa.')
     if (next && !weekdays.length) return setWeekdaysError(true)
     const starts = !repeat && weekdays.length > 0
-    if (next) await updateFromTask(task.id, fields, weekdays)
-    else if (starts) await startRepeating(task.id, fields, weekdays)
-    else await updateTask(task.id, fields)
-    finish()
-    if (fields.day !== task.day) showToast(`Tarefa movida para ${formatDay(fields.day, today).toLowerCase()}`)
-    else if (starts) showToast(`Tarefa ${repeatText(weekdays)}`)
+    void once(async () => {
+      if (next) await updateFromTask(task.id, fields, weekdays)
+      else if (starts) await startRepeating(task.id, fields, weekdays)
+      else await updateTask(task.id, fields)
+      finish()
+      if (fields.day !== task.day) showToast(await movedText(task.id, fields.day, today))
+      else if (starts) showToast(`Tarefa ${repeatText(weekdays)}`)
+    })
   }
 
   function finish() {
@@ -49,17 +73,19 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
     onClose()
   }
 
-  async function remove() {
-    const undo = await deleteTask(task.id)
-    finish()
-    showToast(repeat ? 'Tarefa excluída só neste dia' : 'Tarefa excluída', { undo })
-  }
+  const remove = () =>
+    once(async () => {
+      const undo = await deleteTask(task.id)
+      finish()
+      showToast(repeat ? 'Tarefa excluída só neste dia' : 'Tarefa excluída', { undo })
+    })
 
-  async function stop(repeatId: string) {
-    const undo = await stopRepeat(repeatId)
-    finish()
-    showToast('A tarefa parou de repetir', { undo })
-  }
+  const stop = (repeatId: string) =>
+    once(async () => {
+      const undo = await stopRepeat(repeatId)
+      finish()
+      showToast('A tarefa parou de repetir', { undo })
+    })
 
   const picker = showWeekdays && (
     <div>
@@ -81,6 +107,16 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
   return (
     <Sheet title="Editar tarefa" onClose={onClose}>
       <form onSubmit={save} className="grid gap-4">
+        <UnsavedEdits
+          value={isChanged ? draft : {}}
+          saved={{}}
+          onDiscard={() => {
+            clearDraft({})
+            setError(null)
+            setWeekdaysError(false)
+          }}
+          onRestore={setDraft}
+        />
         <TextField
           label="Título"
           enterKeyHint="done"
@@ -145,6 +181,11 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
           </div>
         )}
 
+        {failed && (
+          <p role="alert" className="text-danger text-sm">
+            Não deu certo agora. Tente de novo.
+          </p>
+        )}
         <div className="flex gap-3">
           <Button variant="danger" icon={TrashIcon} onClick={remove}>
             Excluir

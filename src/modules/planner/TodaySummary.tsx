@@ -1,6 +1,8 @@
 import { plural } from '@/shared/lib/text'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { RepeatIcon } from '@/shared/ui'
+import { RepeatIcon, showToast } from '@/shared/ui'
+import { listOverdue, setTaskDone } from './data'
 import { repeatText } from './repeats'
 import { TaskCheck } from './TaskCheck'
 import { useDayPlan } from './useDayPlan'
@@ -10,9 +12,20 @@ const SHOWN = 3
 export function TodaySummary() {
   const today = useToday()
   const plan = useDayPlan(today, today)
-  if (!plan) return <div className="h-12" aria-hidden="true" />
+  const overdue = useLiveQuery(() => listOverdue(today), today)
+  if (!plan || !overdue) return <div className="h-12" aria-hidden="true" />
   const { tasks, repeats } = plan
-  if (tasks.length === 0) return <p>Dia livre por enquanto. Toque para planejar.</p>
+  const earlier = overdue.length > 0 && (
+    <p className="text-planner-ink text-sm">{plural(overdue.length, 'tarefa', 'tarefas')} de dias anteriores</p>
+  )
+  if (tasks.length === 0) {
+    return (
+      <>
+        <p>Dia livre por enquanto. Toque para planejar.</p>
+        {earlier}
+      </>
+    )
+  }
 
   const open = tasks.filter((t) => !t.completedAt)
   const more = open.length - SHOWN
@@ -29,7 +42,10 @@ export function TodaySummary() {
             return (
               <li key={task.id} className="flex items-center gap-1">
                 <div className="relative z-10">
-                  <TaskCheck task={task} />
+                  <TaskCheck
+                    task={task}
+                    onCompleted={() => showToast('Tarefa concluída', { undo: () => setTaskDone(task.id, false) })}
+                  />
                 </div>
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>
                 {task.time && <span className="text-planner-ink text-sm font-semibold tabular-nums">{task.time}</span>}
@@ -45,6 +61,7 @@ export function TodaySummary() {
         </ul>
       )}
       {more > 0 && <p className="text-planner-ink text-sm">e mais {plural(more, 'tarefa', 'tarefas')}</p>}
+      {earlier}
     </>
   )
 }

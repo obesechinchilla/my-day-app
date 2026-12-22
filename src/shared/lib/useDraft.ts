@@ -11,6 +11,15 @@ function read<T>(key: string): T | undefined {
   }
 }
 
+/** Forgets a draft from outside the component that writes it. */
+export function forgetDraft(key: string) {
+  try {
+    localStorage.removeItem(PREFIX + key)
+  } catch {
+    // Storage blocked: there are no drafts either.
+  }
+}
+
 /**
  * State that survives closing the app. Written synchronously on each change,
  * so nothing is lost if the phone kills the page. Call `clear` after saving.
@@ -34,11 +43,7 @@ export function useDraft<T>(key: string, initial: T) {
   const clear = useCallback(
     (reset: T) => {
       setValue(reset)
-      try {
-        localStorage.removeItem(PREFIX + key)
-      } catch {
-        // Same as above.
-      }
+      forgetDraft(key)
     },
     [key],
   )

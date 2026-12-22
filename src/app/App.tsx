@@ -60,7 +60,7 @@ export function App() {
       <main
         ref={main}
         tabIndex={-1}
-        className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-28 md:pl-32"
+        className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-28 md:pl-32"
       >
         <div className="mx-auto max-w-5xl">
           <ErrorBoundary key={title} resetKey={path}>
@@ -68,13 +68,14 @@ export function App() {
           </ErrorBoundary>
         </div>
       </main>
+      {/* On phones it sits in the bar, beside the modules, so it never covers what is on screen. */}
       {Capture && (
         <button
           type="button"
           aria-label="Anotar uma ideia"
           aria-haspopup="dialog"
           onClick={() => setCapturing(true)}
-          className="bg-ink text-canvas fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-2xl shadow-lg transition-transform active:scale-95 md:right-8 md:bottom-8"
+          className="bg-ink text-canvas fixed right-3 bottom-[calc(0.25rem+env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-2xl transition-transform active:scale-95 md:right-8 md:bottom-8 md:size-14 md:shadow-lg"
         >
           <PencilIcon size={26} />
         </button>

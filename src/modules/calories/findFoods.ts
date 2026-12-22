@@ -23,7 +23,12 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
       .map((food) => ({ food, name: normalize(food.name) }))
       .filter(({ name }) => words.every((word) => name.includes(word)))
       .sort((a, b) => rank(b) - rank(a))
-  const mine = matching(own)
+  const mine = matching(own).map((mine) => {
+    if (mine.food.macrosPer100g) return mine
+    // Typing the same calories by hand drops the macros; the listed food still has them.
+    const listed = FOODS.find((f) => f.kcalPer100g === mine.food.kcalPer100g && normalize(f.name) === mine.name)
+    return listed ? { ...mine, food: listed } : mine
+  })
   const names = new Set(mine.map(({ name }) => name))
   return [...mine, ...matching(FOODS).filter(({ name }) => !names.has(name))].slice(0, limit).map(({ food }) => food)
 }

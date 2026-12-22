@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { Recipe } from '@/shared/db'
 import { Link, navigate } from '@/shared/lib/router'
+import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, PageHeader, PencilIcon, Sheet, showToast, TrashIcon } from '@/shared/ui'
 import { BatchList } from './BatchList'
-import { deleteMeal, kcalByWeight } from './data'
+import { kcalByWeight } from './data'
+import { showMealSaved } from './feedback'
 import { PortionTotals } from './PortionTotals'
 import { deleteRecipe, eatFromRecipe, MAX_SERVINGS, portionOf, prepareBatch } from './recipes'
 import { addRecipesToShopping, formatGrams } from './shopping'
@@ -16,17 +18,19 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
   const [preparing, setPreparing] = useState(false)
 
   async function eat() {
-    const id = await eatFromRecipe(recipe, today)
-    showToast(`Registrado: ${recipe.name}`, { undo: () => deleteMeal(id) })
+    if (isRepeatTap(`calories.eat-recipe:${recipe.id}`)) return
+    showMealSaved(recipe.name, today, await eatFromRecipe(recipe, today))
   }
 
   async function shop() {
+    if (isRepeatTap(`calories.shop:${recipe.id}`)) return
     showToast('Ingredientes na lista de compras', { undo: await addRecipesToShopping([{ recipe, times: 1 }]) })
   }
 
   async function remove() {
     navigate('/calorias/receitas', { replace: true })
-    showToast('Receita excluída', { undo: await deleteRecipe(recipe.id) })
+    const undo = await deleteRecipe(recipe.id)
+    if (undo) showToast('Receita excluída', { undo })
   }
 
   return (

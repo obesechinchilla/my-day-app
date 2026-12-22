@@ -44,6 +44,7 @@ async function start(planId = 'A') {
   const started = await startWorkout(planId)
   return started!.session
 }
+const ref = (id: string, name: string) => ({ id, name })
 const setsOf = async (id: string) => (await getSession(id))!.exercises[0]!.sets
 
 it('saves a plan with clean values and keeps its creation date', async () => {
@@ -75,6 +76,8 @@ it('describes sets', () => {
   expect(formatSets([set(12, null), set(12, null)])).toBe('2 × 12')
   expect(formatSets([set(10, 40), set(8, 42.5)])).toBe('10 com 40 kg, 8 com 42,5 kg')
   expect(formatSets([set(null, 40)])).toBe('1 série com 40 kg')
+  expect(formatSets([set(10, 40)])).toBe('1 × 10 com 40 kg')
+  expect(formatSets([])).toBe('')
 })
 
 it('starts with the plan values the first time', async () => {
@@ -98,8 +101,8 @@ it('finds the previous performance only in earlier finished workouts with done s
   await addPast('current', '2026-01-04', [set(7, 7)])
   await addPast('later', '2026-01-05', [set(6, 6)])
   const current = (await getSession('current'))!
-  expect((await previousSets(['bench', 'unknown'], current.startedAt)).get('bench')).toEqual([set(10, 40)])
-  expect((await previousSets(['bench'])).get('bench')).toEqual([set(6, 6)])
+  expect((await previousSets([ref('bench', 'Supino'), ref('unknown', 'Remo')], current.startedAt)).get('bench')).toEqual([set(10, 40)])
+  expect((await previousSets([ref('bench', 'Supino')])).get('bench')).toEqual([set(6, 6)])
 })
 
 it('keeps a single workout in progress', async () => {
@@ -139,7 +142,7 @@ it('removes the last set with undo and keeps at least one', async () => {
   const undo = await removeLastSet('s', 'bench')
   await removeLastSet('s', 'bench')
   expect(await setsOf('s')).toEqual([set(10, 40)])
-  await undo()
+  if (undo) await undo()
   expect(await setsOf('s')).toEqual([set(10, 40), set(8, 45)])
 })
 
@@ -201,4 +204,75 @@ it('keeps the history when the plan is deleted, and restores the plan', async ()
   expect(await getSession('s')).toMatchObject({ planName: 'Treino A' })
   await undo()
   expect(await getPlan('A')).toEqual(plan)
+})
+
+it('says each load once when describing sets', () => {
+  expect(formatSets([set(10, 25), set(10, 25), set(8, 25)])).toBe('10, 10 e 8 com 25 kg')
+  expect(formatSets([set(10, 40), set(10, 40), set(8, 42.5)])).toBe('2 × 10 com 40 kg, 8 com 42,5 kg')
+  expect(formatSets([set(10, 40), set(8, 45), set(10, 40)])).toBe('10 com 40 kg, 8 com 45 kg, 10 com 40 kg')
+  expect(formatSets([set(12, null), set(10, null)])).toBe('12 e 10')
+  expect(formatSets([set(10, 40), set(null, 40), set(null, null)])).toBe('10 com 40 kg, 40 kg, sem valores')
+})
+
+it('finds the last time of the same exercise in another plan, by its name', async () => {
+  const other = (id: string, day: string, name: string, sets: SessionSet[]) =>
+    addPast(id, day, [], { planId: 'B', exercises: [{ exerciseId: 'other', name, sets }] })
+  await addPast('old', '2026-01-01', [set(10, 40)])
+  await other('renamed-later', '2026-01-02', 'Remo', [set(10, 45)])
+  await other('newer', '2026-01-03', ' SUPÍNO ', [set(10, 50)])
+  expect((await previousSets([ref('bench', 'Supino')])).get('bench')).toEqual([set(10, 50)])
+  // The latest name of the other id also counts for its earlier workouts, as in the history.
+  expect((await previousSets([ref('new', 'Supino')], '2026-01-03T00:00:00.000Z')).get('new')).toEqual([set(10, 40)])
+
+  // Both in the same workout: the id wins over the name.
+  await addPast('both', '2026-01-04', [], {
+    exercises: [
+      { exerciseId: 'other', name: 'Supino', sets: [set(5, 5)] },
+      { exerciseId: 'bench', name: 'Supino', sets: [set(6, 6)] },
+    ],
+  })
+  expect((await previousSets([ref('bench', 'Supino')])).get('bench')).toEqual([set(6, 6)])
+
+  await savePlan(draft({ id: 'C', exercises: [{ ...bench, id: 'c', sets: '1' }] }))
+  expect(await setsOf((await start('C')).id)).toEqual([set(5, 5, false)])
+})
+
+it('reads only the latest of many workouts, and still finds an old one', async () => {
+  const instant = (n: number) => new Date(Date.UTC(2020, 0, 1, n)).toISOString()
+  const many = Array.from({ length: 1000 }, (_, n): WorkoutSession => ({
+    id: `s${n}`,
+    planId: 'A',
+    planName: 'Treino A',
+    day: '2020-01-01',
+    startedAt: instant(n),
+    finishedAt: instant(n),
+    exercises: [{ exerciseId: n === 0 ? 'rare' : 'bench', name: n === 0 ? 'Remo' : 'Supino', sets: [set(10, n)] }],
+  }))
+  await db.workoutSessions.bulkAdd(many)
+  let read = 0
+  const count = (session: WorkoutSession) => {
+    read++
+    return session
+  }
+  db.workoutSessions.hook('reading', count)
+  try {
+    expect((await previousSets([ref('bench', 'Supino')])).get('bench')).toEqual([set(10, 999)])
+    expect(read).toBeLessThan(100)
+    expect((await previousSets([ref('rare', 'Remo')])).get('rare')).toEqual([set(10, 0)])
+  } finally {
+    db.workoutSessions.hook('reading').unsubscribe(count)
+  }
+})
+
+it('never leaves a finished workout without a done set', async () => {
+  await addPast('s', '2026-01-01', [set(10, 40), set(8, 45)])
+  const both = await Promise.all([0, 1].map((i) => updateSet('s', 'bench', i, { done: false })))
+  expect(both).toEqual([true, false])
+  expect(await setsOf('s')).toEqual([set(10, 40, false), set(8, 45)])
+  expect(await removeLastSet('s', 'bench')).toBe(false)
+  expect(await setsOf('s')).toHaveLength(2)
+  expect(await updateSet('s', 'bench', 1, { load: 50 })).toBe(true)
+
+  await db.workoutSessions.update('s', { finishedAt: null })
+  expect(await updateSet('s', 'bench', 1, { done: false })).toBe(true)
 })

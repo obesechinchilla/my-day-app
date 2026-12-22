@@ -16,7 +16,9 @@ export function WaterQuickAdd({ day }: { day: Day }) {
       <p className={`mb-1.5 flex items-center gap-1.5 text-sm font-medium tabular-nums ${TONES.calories.ink}`}>
         <WaterIcon size={16} />
         <span>
-          Água: {formatWater(total)}
+          {/* With the goal it would not fit in one line; the drop says what it is. */}
+          <span className={goal === null ? '' : 'sr-only'}>Água: </span>
+          {formatWater(total)}
           {goal !== null && ` de ${formatWater(goal)}`}
         </span>
       </p>

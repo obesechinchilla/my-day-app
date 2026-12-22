@@ -2,15 +2,15 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 import { db, type RecipeIngredient } from '@/shared/db'
-import { today } from '@/shared/lib/dates'
+import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
-import { deleteMeal, kcalByWeight, listMeals } from './data'
+import { addMeal, deleteMeal, kcalByWeight, listMeals } from './data'
 import {
-  blankRecipe, deleteRecipe, draftPortion, eatFromBatch, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, saveRecipe, searchRecipes, toRecipeDraft,
+  blankRecipe, deleteRecipe, draftPortion, eatFromBatch, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, repeatMeal, saveRecipe, searchRecipes, toRecipeDraft,
 } from './recipes'
 import { Screen } from './Screen'
-import { addRecipesToShopping, addToShopping, clearChecked, formatGrams, listShopping, setChecked } from './shopping'
+import { addRecipesToShopping, addShoppingItem, addToShopping, clearChecked, deleteShoppingItem, formatGrams, listShopping, setChecked } from './shopping'
 
 const rice: RecipeIngredient = { id: 'i1', name: 'Arroz branco cru', grams: 200, kcalPer100g: 358, macrosPer100g: { carbs: 78.8, protein: 7.2, fat: 0.3 } }
 const chicken: RecipeIngredient = { id: 'i2', name: 'Peito de frango cru', grams: 600, kcalPer100g: 119, macrosPer100g: { carbs: 0, protein: 21.5, fat: 3 } }
@@ -58,7 +58,8 @@ it('gives XP once for a recipe, keeps the draft format and restores a deleted on
   const undo = await deleteRecipe(saved.id)
   expect(await getRecipe(saved.id)).toBeNull()
   expect(await events('calories.recipe')).toHaveLength(0)
-  await undo()
+  expect(await deleteRecipe(saved.id)).toBeNull()
+  await undo!()
   expect(await getRecipe(saved.id)).toMatchObject({ name: 'Outro nome' })
   expect(await events('calories.recipe')).toHaveLength(1)
 })
@@ -81,7 +82,7 @@ it('counts the portions left from the meals', async () => {
   // Deleting the meal gives the portion back; undoing takes it again.
   const undoMeal = await deleteMeal(first!.mealId)
   expect(await openBatches()).toMatchObject([{ left: 1 }])
-  await undoMeal()
+  await undoMeal!()
   expect(await openBatches()).toEqual([])
 
   await undoBatch()
@@ -96,10 +97,44 @@ it('keeps a batch as it was made and lets it leave the list', async () => {
   await saveRecipe({ ...toRecipeDraft(saved), name: 'Nova versão', servings: '8' })
   const [batch] = await openBatches()
   expect(batch).toMatchObject({ name: 'Frango com arroz', portion: { grams: 200 } })
+  await eatFromBatch(batch!.id, DAY)
   const undo = await finishBatch(batch!.id)
   expect(await openBatches()).toEqual([])
-  await undo()
-  expect(await openBatches()).toHaveLength(1)
+  expect(await finishBatch(batch!.id)).toBeNull()
+  // Portions were eaten, so it did happen: the XP stays.
+  expect(await events('calories.prep')).toHaveLength(1)
+  await undo!()
+  expect(await openBatches()).toMatchObject([{ left: 2 }])
+})
+
+it('deletes a batch nobody ate from, with its XP, and undo brings both back', async () => {
+  await prepareBatch(await recipe(), 8)
+  const before = [await db.batches.toArray(), await events('calories.prep')]
+  const undo = await finishBatch((await openBatches())[0]!.id)
+  expect([await db.batches.count(), await events('calories.prep')]).toEqual([0, []])
+  await undo!()
+  expect([await db.batches.toArray(), await events('calories.prep')]).toEqual(before)
+})
+
+it('takes a repeated meal from the batch of the next week', async () => {
+  const saved = await recipe()
+  await prepareBatch(saved, 1)
+  await eatFromBatch((await openBatches())[0]!.id, DAY)
+  const [meal] = await listMeals(DAY)
+  await prepareBatch(saved, 4)
+  expect(await repeatMeal(meal!, DAY)).toMatchObject({ left: 3 })
+  expect(await openBatches()).toMatchObject([{ left: 3 }])
+})
+
+it('takes a repeated meal from its batch only while it is open', async () => {
+  await prepareBatch(await recipe(), 2)
+  const [batch] = await openBatches()
+  await eatFromBatch(batch!.id, DAY)
+  const [meal] = await listMeals(DAY)
+  expect(await repeatMeal(meal!, DAY)).toMatchObject({ left: 0 })
+  expect(await repeatMeal(meal!, DAY)).toMatchObject({ left: null })
+  expect((await listMeals(DAY)).filter((m) => m.batchId === batch!.id)).toHaveLength(2)
+  expect(await listMeals(DAY)).toHaveLength(3)
 })
 
 it('finds recipes by name or ingredient', async () => {
@@ -119,11 +154,14 @@ it('sums the shopping list, without touching what was already bought', async () 
   expect(await amounts()).toEqual({ 'arroz branco cru': 500, 'Peito de frango cru': 1200, Sal: null })
   const undoClear = await clearChecked()
   expect((await listShopping()).filter((i) => i.checkedAt)).toHaveLength(0)
-  await undoClear()
+  await undoClear!()
   expect((await listShopping()).filter((i) => i.checkedAt)).toHaveLength(1)
   await undo()
   // Written after the recipes were added, so it stays.
   expect(await amounts()).toEqual({ 'arroz branco cru': 100, Sal: null })
+  const [item] = await listShopping()
+  expect(await deleteShoppingItem(item!.id)).not.toBeNull()
+  expect(await deleteShoppingItem(item!.id)).toBeNull()
   expect([formatGrams(800), formatGrams(1500)]).toEqual(['800 g', '1,5 kg'])
 })
 
@@ -164,7 +202,8 @@ it('goes from a new recipe to an eaten portion and the shopping list', async () 
 
   await user.click(await button('Preparei marmitas'))
   await user.click(await button('Salvar'))
-  await user.click(await button('Comi uma porção de Arroz da semana'))
+  expect(screen.queryByRole('button', { name: /Comi uma porção de/ })).not.toBeInTheDocument()
+  await user.click(await button('Comi uma porção agora'))
   expect(await screen.findByText(/Restam 3/)).toBeInTheDocument()
   expect(await screen.findByText(/3 porções de 358 kcal, feitas hoje/)).toBeInTheDocument()
   expect(await listMeals(DAY)).toMatchObject([{ name: 'Arroz da semana', kcal: 358 }])
@@ -187,4 +226,110 @@ it('keeps the recipe being written when the page is left', async () => {
   page.unmount()
   render(<Page />)
   await waitFor(() => expect(screen.getByLabelText('Nome')).toHaveValue('Sopa'))
+})
+
+it('goes to the first field to fix', async () => {
+  window.location.hash = '/calorias/receitas/nova'
+  render(<Page />)
+  await user.click(await button('Salvar receita'))
+  await waitFor(() => expect(screen.getByLabelText('Nome')).toHaveFocus())
+  await user.type(screen.getByLabelText('Nome'), 'Sopa')
+  await user.click(await button('Salvar receita'))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Adicionar ingrediente' })).toHaveFocus())
+})
+
+it('ignores a double tap on eating and shopping', async () => {
+  const saved = await recipe()
+  window.location.hash = `/calorias/receitas/${saved.id}`
+  render(<Page />)
+  await user.dblClick(await button('Comi uma porção agora'))
+  await user.dblClick(await button('Pôr na lista de compras'))
+  await screen.findByText('Ingredientes na lista de compras')
+  expect(await listMeals(DAY)).toHaveLength(1)
+  expect((await listShopping()).map((i) => i.grams).sort()).toEqual([200, 600])
+})
+
+it('says when portions were made and how many remain', async () => {
+  await prepareBatch(await recipe(), 2, addDays(DAY, -1))
+  render(<Page />)
+  expect(await screen.findByText(/2 porções de .* kcal, feitas ontem$/)).toBeVisible()
+  await user.click(await button('Comi uma porção de Frango com arroz'))
+  expect(await screen.findByText('Registrado: Frango com arroz. Resta 1')).toBeVisible()
+})
+
+it('repeats a portion from the day screen, discounting it', async () => {
+  await prepareBatch(await recipe({ name: 'Marmita fit' }), 3)
+  await eatFromBatch((await openBatches())[0]!.id, DAY)
+  window.location.hash = '/calorias'
+  render(<Page />)
+  await user.click(await button(/^Repetir Marmita fit/))
+  expect(await screen.findByText('Registrado: Marmita fit. Resta 1')).toBeVisible()
+})
+
+it('takes an ingredient out with undo, keeping later edits', async () => {
+  const saved = await recipe()
+  window.location.hash = `/calorias/receitas/${saved.id}/editar`
+  render(<Page />)
+  await user.click(await button(/^Arroz branco cru/))
+  await user.click(await button('Tirar da receita'))
+  await user.type(screen.getByLabelText('Nome'), ' novo')
+  await user.click(await button('Desfazer'))
+  expect(await button(/^Arroz branco cru/)).toBeVisible()
+  expect(screen.getByLabelText('Nome')).toHaveValue('Frango com arroz novo')
+  const rows = screen.getAllByRole('button', { name: /Editar$/ })
+  expect(rows[0]).toHaveTextContent('Arroz branco cru')
+})
+
+it('points out unsaved ingredient edits and drops them when the recipe is saved', async () => {
+  const saved = await recipe()
+  window.location.hash = `/calorias/receitas/${saved.id}/editar`
+  render(<Page />)
+  await user.click(await button(/^Arroz branco cru/))
+  await user.type(screen.getByLabelText('Peso (g)'), '0')
+  await user.click(await button('Fechar'))
+  await user.click(await button(/^Arroz branco cru/))
+  expect(screen.getByText('Alterações não salvas')).toBeVisible()
+  expect(screen.getByLabelText('Peso (g)')).toHaveValue('2000')
+  await user.click(await button('Fechar'))
+  await user.click(await button('Salvar receita'))
+  await user.click(await screen.findByRole('link', { name: 'Editar receita' }))
+  await user.click(await button(/^Arroz branco cru/))
+  expect(screen.getByLabelText('Peso (g)')).toHaveValue('200')
+  expect(screen.queryByText('Alterações não salvas')).not.toBeInTheDocument()
+})
+
+it('goes on to the weight on Enter, without an error', async () => {
+  window.location.hash = '/calorias/receitas/nova'
+  render(<Page />)
+  await user.click(await button('Adicionar ingrediente'))
+  await user.keyboard('Tempero{Enter}')
+  expect(screen.getByLabelText('Peso (g)')).toHaveFocus()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('says that an item is already on the shopping list', async () => {
+  expect(await addShoppingItem('Arroz')).toBe(true)
+  window.location.hash = '/calorias/compras'
+  render(<Page />)
+  await user.type(await screen.findByLabelText('Novo item'), 'arroz{Enter}')
+  expect(await screen.findByText('arroz já está na lista')).toBeVisible()
+  expect(await listShopping()).toHaveLength(1)
+  await setChecked((await listShopping())[0]!.id, true)
+  expect(await addShoppingItem('Arroz')).toBe(true)
+})
+
+it('adds the recipes of the week once on a double tap', async () => {
+  await recipe({ ingredients: [rice] })
+  window.location.hash = '/calorias/compras'
+  render(<Page />)
+  await user.click(await button('Adicionar das receitas'))
+  await user.click(await button('Mais vezes de Frango com arroz'))
+  await user.dblClick(await button('Pôr na lista de compras'))
+  await screen.findByText('Ingredientes na lista de compras')
+  expect(await listShopping()).toMatchObject([{ grams: 200 }])
+})
+
+it('repeats a meal without a batch as a plain one', async () => {
+  await addMeal(DAY, { name: 'Pão', kcal: 200, time: '08:00' })
+  expect(await repeatMeal((await listMeals(DAY))[0]!, DAY)).toMatchObject({ left: null })
 })

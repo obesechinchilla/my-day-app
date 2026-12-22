@@ -28,18 +28,34 @@ export function parseLoad(text: string): number | null | undefined {
 /** Text for an input. No thousands separator: "1.000" would be read back as 1. */
 export const toInput = (value: number | null) => (value === null ? '' : String(value).replace('.', ','))
 
-function describeSet({ reps, load }: SessionSet): string {
-  if (load === null) return reps === null ? 'sem valores' : `${reps}`
-  return reps === null ? `${formatNumber(load)} kg` : `${reps} com ${formatNumber(load)} kg`
+/** Sets in a row with the same load; `only` when there is no other group. */
+function describeGroup(sets: SessionSet[], only: boolean): string {
+  const { reps, load } = sets[0]!
+  const kg = load === null ? '' : `${formatNumber(load)} kg`
+  if (reps === null) {
+    if (!only && sets.length === 1) return kg || 'sem valores'
+    return plural(sets.length, 'série', 'séries') + (kg && ` com ${kg}`)
+  }
+  const isEqual = sets.every((s) => s.reps === reps)
+  const list = sets.map((s) => s.reps)
+  const text = !isEqual
+    ? `${list.slice(0, -1).join(', ')} e ${list.at(-1)}`
+    : only || sets.length > 1
+      ? `${sets.length} × ${reps}`
+      : `${reps}`
+  return text + (kg && ` com ${kg}`)
 }
 
-/** "3 × 10 com 40 kg", or one by one when they differ: "10 com 40 kg, 8 com 42,5 kg". */
+/** Says each load once: "3 × 10 com 40 kg", "10, 10 e 8 com 25 kg", "2 × 10 com 40 kg, 8 com 42,5 kg". */
 export function formatSets(sets: SessionSet[]): string {
-  const [first] = sets
-  if (!first) return ''
-  if (sets.some((s) => s.reps !== first.reps || s.load !== first.load)) return sets.map(describeSet).join(', ')
-  if (first.reps !== null) return `${sets.length} × ${describeSet(first)}`
-  return plural(sets.length, 'série', 'séries') + (first.load === null ? '' : ` com ${formatNumber(first.load)} kg`)
+  const groups: SessionSet[][] = []
+  for (const set of sets) {
+    const group = groups.at(-1)
+    const last = group?.[0]
+    if (group && last && last.load === set.load && (last.reps === null) === (set.reps === null)) group.push(set)
+    else groups.push([set])
+  }
+  return groups.map((group) => describeGroup(group, groups.length === 1)).join(', ')
 }
 
 export const countSets = (session: WorkoutSession) => session.exercises.reduce((n, e) => n + e.sets.length, 0)
@@ -137,24 +153,43 @@ export const listSessions = () => db.workoutSessions.orderBy('startedAt').revers
 export const getSession = async (id: string) => (await db.workoutSessions.get(id)) ?? null
 const findActive = () => db.workoutSessions.filter((s) => s.finishedAt === null).first()
 
+/** Sessions read at a time: the last time is nearly always in the first ones. */
+const PREVIOUS_PAGE = 30
+
 /**
- * Sets done the last time each exercise was trained, by exercise id.
+ * Sets done the last time each exercise was trained, by the id given. Like in `exerciseHistory`, the same
+ * exercise has another id in each plan, so the name counts too; in one workout, the same id comes first.
  * Only finished workouts count; with `before`, only those started earlier than that instant.
  */
-export async function previousSets(exerciseIds: string[], before?: string): Promise<Map<string, SessionSet[]>> {
+export async function previousSets(
+  exercises: { id: string; name: string }[],
+  before?: string,
+): Promise<Map<string, SessionSet[]>> {
   const found = new Map<string, SessionSet[]>()
+  let missing = exercises.map(({ id, name }) => ({ id, key: normalize(name) }))
+  /** Latest name of each id, as sessions come newest first. */
+  const latest = new Map<string, string>()
   const table = db.workoutSessions
-  const sessions = before === undefined ? table.orderBy('startedAt') : table.where('startedAt').below(before)
-  await sessions
-    .reverse()
-    .until(() => found.size === exerciseIds.length)
-    .each((session) => {
-      if (session.finishedAt === null) return
-      for (const { exerciseId, sets } of session.exercises) {
-        const done = sets.filter((s) => s.done)
-        if (done.length > 0 && exerciseIds.includes(exerciseId) && !found.has(exerciseId)) found.set(exerciseId, done)
-      }
-    })
+
+  for (let offset = 0; missing.length > 0; offset += PREVIOUS_PAGE) {
+    const sorted = before === undefined ? table.orderBy('startedAt') : table.where('startedAt').below(before)
+    const page = await sorted.reverse().offset(offset).limit(PREVIOUS_PAGE).toArray()
+    for (const session of page) {
+      const trained = session.exercises.map((e) => {
+        const key = normalize(e.name)
+        if (!latest.has(e.exerciseId)) latest.set(e.exerciseId, key)
+        return { id: e.exerciseId, keys: [key, latest.get(e.exerciseId)], done: e.sets.filter((s) => s.done) }
+      })
+      if (session.finishedAt === null) continue
+      const withSets = trained.filter((e) => e.done.length > 0)
+      missing = missing.filter(({ id, key }) => {
+        const match = withSets.find((e) => e.id === id) ?? withSets.find((e) => e.keys.includes(key))
+        if (match) found.set(id, match.done)
+        return !match
+      })
+    }
+    if (page.length < PREVIOUS_PAGE) break
+  }
   return found
 }
 
@@ -185,28 +220,46 @@ export async function startWorkout(planId: string): Promise<{ session: WorkoutSe
     if (active) return { session: active, isNew: false }
     const plan = await getPlan(planId)
     if (!plan) return null
-    const session = buildSession(plan, await previousSets(plan.exercises.map((e) => e.id)))
+    const session = buildSession(plan, await previousSets(plan.exercises))
     await db.workoutSessions.add(session)
     return { session, isNew: true }
   })
 }
 
 /** Reads and writes in one transaction, so quick changes in a row never overwrite each other. */
-async function changeSets(sessionId: string, exerciseId: string, change: (sets: SessionSet[]) => void) {
+async function changeSets(
+  sessionId: string,
+  exerciseId: string,
+  change: (sets: SessionSet[], session: WorkoutSession) => void,
+) {
   await db.workoutSessions.where('id').equals(sessionId).modify((session: WorkoutSession) => {
     const exercise = session.exercises.find((e: SessionExercise) => e.exerciseId === exerciseId)
-    if (exercise) change(exercise.sets)
+    if (exercise) change(exercise.sets, session)
   })
 }
 
 const isValidValue = (value: number | null | undefined) => value == null || (value >= 0 && value <= MAX_VALUE)
 
-export async function updateSet(sessionId: string, exerciseId: string, index: number, patch: Partial<SessionSet>) {
-  if (!isValidValue(patch.reps) || !isValidValue(patch.load)) return
-  await changeSets(sessionId, exerciseId, (sets) => {
+/** A finished workout keeps at least one done set, as `finishWorkout` requires: its XP came from that. */
+const isLastDone = (session: WorkoutSession, set: SessionSet) =>
+  session.finishedAt !== null && set.done && countDone(session) === 1
+
+/** False when refused: it would leave a finished workout with nothing done. */
+export async function updateSet(
+  sessionId: string,
+  exerciseId: string,
+  index: number,
+  patch: Partial<SessionSet>,
+): Promise<boolean> {
+  if (!isValidValue(patch.reps) || !isValidValue(patch.load)) return true
+  let refused = false
+  await changeSets(sessionId, exerciseId, (sets, session) => {
     const set = sets[index]
-    if (set) Object.assign(set, patch)
+    if (!set) return
+    refused = patch.done === false && isLastDone(session, set)
+    if (!refused) Object.assign(set, patch)
   })
+  return !refused
 }
 
 /** The new set repeats the values of the last one. */
@@ -215,12 +268,17 @@ export const addSet = (sessionId: string, exerciseId: string) =>
     sets.push({ reps: null, load: null, ...sets.at(-1), done: false })
   })
 
-/** Keeps at least one set. Returns the undo. */
-export async function removeLastSet(sessionId: string, exerciseId: string): Promise<() => Promise<void>> {
+/** Keeps at least one set. Returns the undo, or false when refused for the same reason as in `updateSet`. */
+export async function removeLastSet(sessionId: string, exerciseId: string): Promise<(() => Promise<void>) | false> {
   let removed: SessionSet | undefined
-  await changeSets(sessionId, exerciseId, (sets) => {
-    if (sets.length > 1) removed = sets.pop()
+  let refused = false
+  await changeSets(sessionId, exerciseId, (sets, session) => {
+    const last = sets.at(-1)
+    if (!last || sets.length <= 1) return
+    refused = isLastDone(session, last)
+    if (!refused) removed = sets.pop()
   })
+  if (refused) return false
   return () =>
     changeSets(sessionId, exerciseId, (sets) => {
       if (removed) sets.push(removed)

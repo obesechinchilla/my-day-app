@@ -1,15 +1,20 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Recipe, RecipeIngredient } from '@/shared/db'
 import { newId } from '@/shared/lib/id'
 import { navigate } from '@/shared/lib/router'
 import { decimalText, formatNumber } from '@/shared/lib/text'
-import { useDraft } from '@/shared/lib/useDraft'
-import { Button, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon } from '@/shared/ui'
+import { forgetDraft, useDraft } from '@/shared/lib/useDraft'
+import { Button, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { kcalByWeight } from './data'
-import { FoodSource, FoodSuggestions, readWeight, WeightFields, type FoodError, type FoodText } from './FoodFields'
+import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError, type FoodText } from './FoodFields'
 import { PortionTotals } from './PortionTotals'
 import { blankRecipe, draftPortion, MAX_RECIPE_GRAMS, saveRecipe, toRecipeDraft, type RecipeErrors } from './recipes'
 import { formatGrams } from './shopping'
+
+const ingredientDraftKey = (id: string) => `calories.ingredient.${id}`
+
+/** Edits left unsaved in an ingredient end when its recipe is saved. */
+const clearIngredientDrafts = (ingredients: RecipeIngredient[]) => ingredients.forEach(({ id }) => forgetDraft(ingredientDraftKey(id)))
 
 export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [initial] = useState(() => (recipe ? toRecipeDraft(recipe) : blankRecipe()))
@@ -17,6 +22,16 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [errors, setErrors] = useState<RecipeErrors>({})
   const [sheet, setSheet] = useState<{ ingredient?: RecipeIngredient } | null>(null)
   const saving = useRef(false)
+  const form = useRef<HTMLFormElement>(null)
+  /** For the undo button, which runs after later edits. */
+  const latest = useRef(draft)
+  useEffect(() => {
+    latest.current = draft
+  })
+  // The save button is far below the fields: without this, the errors would be out of sight.
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus()
+  }, [errors])
   const portion = draftPortion(draft)
   const back = recipe ? `/calorias/receitas/${recipe.id}` : '/calorias/receitas'
 
@@ -33,6 +48,7 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       const found = await saveRecipe(draft)
       if (found) return setErrors(found)
       clearDraft(initial)
+      clearIngredientDrafts(draft.ingredients)
       showToast('Receita salva')
       navigate(`/calorias/receitas/${draft.id}`, { replace: true })
     } finally {
@@ -55,14 +71,18 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   }
 
   function removeIngredient(ingredient: RecipeIngredient) {
+    const index = draft.ingredients.findIndex((i) => i.id === ingredient.id)
     change({ ingredients: draft.ingredients.filter((i) => i.id !== ingredient.id) })
     setSheet(null)
+    showToast('Ingrediente tirado', {
+      undo: () => setDraft({ ...latest.current, ingredients: latest.current.ingredients.toSpliced(index, 0, ingredient) }),
+    })
   }
 
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={recipe ? 'Editar receita' : 'Nova receita'} back={back} />
-      <form onSubmit={save} className="grid gap-5" noValidate>
+      <form ref={form} onSubmit={save} className="grid gap-5" noValidate>
         <TextField
           label="Nome"
           placeholder="Ex.: Frango com arroz"
@@ -101,11 +121,18 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
               ))}
             </ul>
           )}
-          <Button variant="secondary" icon={PlusIcon} className="w-full" onClick={() => setSheet({})}>
+          <Button
+            variant="secondary"
+            icon={PlusIcon}
+            className="w-full"
+            data-invalid={errors.ingredients ? true : undefined}
+            aria-describedby={errors.ingredients ? 'recipe-ingredients-error' : undefined}
+            onClick={() => setSheet({})}
+          >
             Adicionar ingrediente
           </Button>
           {errors.ingredients && (
-            <p role="alert" className="text-danger mt-1.5 text-sm">
+            <p id="recipe-ingredients-error" role="alert" className="text-danger mt-1.5 text-sm">
               {errors.ingredients}
             </p>
           )}
@@ -162,7 +189,7 @@ function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSh
   const initial: FoodText = ingredient
     ? { name: ingredient.name, grams: decimalText(ingredient.grams), per100: decimalText(ingredient.kcalPer100g), macros: ingredient.macrosPer100g }
     : EMPTY
-  const [text, setText, clearText] = useDraft(`calories.ingredient.${ingredient?.id ?? 'new'}`, initial)
+  const [text, setText, clearText] = useDraft(ingredientDraftKey(ingredient?.id ?? 'new'), initial)
   const [error, setError] = useState<FoodError | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [added, setAdded] = useState<string | null>(null)
@@ -170,6 +197,8 @@ function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSh
   const gramsField = useRef<HTMLInputElement>(null)
   const per100Field = useRef<HTMLInputElement>(null)
   const read = readWeight(text, MAX_RECIPE_GRAMS)
+  /** First field still to fill, where Enter on the name goes. */
+  const pending = 'error' in read ? (read.error.field === 'grams' ? gramsField : per100Field) : null
 
   function change(patch: Partial<FoodText>) {
     setText({ ...text, ...patch })
@@ -188,7 +217,7 @@ function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSh
     }
     if ('error' in read) {
       setError(read.error)
-      return (read.error.field === 'grams' ? gramsField : per100Field).current?.focus()
+      return pending?.current?.focus()
     }
     onSave({ id: ingredient?.id ?? newId(), name, ...read.weight })
     clearText(EMPTY)
@@ -200,13 +229,26 @@ function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSh
   return (
     <Sheet title={ingredient ? 'Editar ingrediente' : 'Adicionar ingredientes'} onClose={onClose}>
       <form onSubmit={save} className="grid gap-4">
+        {ingredient && (
+          <UnsavedEdits
+            value={text}
+            saved={initial}
+            onDiscard={() => {
+              clearText(initial)
+              setError(null)
+              setNameError(null)
+            }}
+            onRestore={setText}
+          />
+        )}
         <div>
           <TextField
             ref={nameField}
             label="Nome"
             placeholder="Ex.: arroz cru"
-            enterKeyHint="next"
+            enterKeyHint={pending ? 'next' : 'done'}
             data-autofocus
+            onKeyDown={(e) => goOnEnter(e, pending)}
             value={text.name}
             error={nameError}
             onChange={(e) => change({ name: e.target.value })}

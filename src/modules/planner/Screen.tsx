@@ -9,6 +9,7 @@ import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeade
 import { AddTask } from './AddTask'
 import { listOverdue, moveTasks } from './data'
 import { EditTask } from './EditTask'
+import { movedText } from './movedText'
 import { repeatText } from './repeats'
 import { TaskCheck } from './TaskCheck'
 import { useDayPlan } from './useDayPlan'
@@ -24,22 +25,52 @@ function quickMove(day: Day, today: Day) {
 
 async function move(tasks: Task[], to: Day, today: Day) {
   const undo = await moveTasks(tasks.map((t) => t.id), to)
-  const what = tasks.length === 1 ? 'Tarefa movida' : `${tasks.length} tarefas movidas`
-  showToast(`${what} para ${formatDay(to, today).toLowerCase()}`, { undo })
+  const [only] = tasks
+  const text =
+    only && tasks.length === 1
+      ? await movedText(only.id, to, today)
+      : `${tasks.length} tarefas movidas para ${formatDay(to, today).toLowerCase()}`
+  showToast(text, { undo })
 }
+
+function MoveButton({ task, day, today }: { task: Task; day: Day; today: Day }) {
+  const { to, label, short } = quickMove(day, today)
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${task.title}`}
+      onClick={() => move([task], to, today)}
+      className="text-planner-ink grid min-h-12 min-w-16 shrink-0 place-items-center content-center rounded-xl px-1 text-xs font-semibold"
+    >
+      <ArrowRightIcon size={20} />
+      {short}
+    </button>
+  )
+}
+
+const OVERDUE_SHOWN = 5
 
 function OverdueBlock({ today }: { today: Day }) {
   const overdue = useLiveQuery(() => listOverdue(today), today)
   if (!overdue?.length) return null
+  const more = overdue.length - OVERDUE_SHOWN
   return (
-    <section aria-label="De dias anteriores" className="bg-planner rounded-card mb-4 flex items-center justify-between gap-3 py-3 pr-3 pl-4">
-      <div className="min-w-0">
-        <h2 className="text-planner-ink font-bold">De dias anteriores</h2>
-        <p className="text-sm">{plural(overdue.length, 'tarefa', 'tarefas')}</p>
-      </div>
-      <Button variant="secondary" onClick={() => move(overdue, today, today)} className="shrink-0 px-4">
-        Trazer para hoje
-      </Button>
+    <section aria-label="De dias anteriores" className="bg-planner rounded-card mb-4 py-3 pr-1 pl-4">
+      <h2 className="text-planner-ink font-bold">De dias anteriores</h2>
+      <ul>
+        {overdue.slice(0, OVERDUE_SHOWN).map((task) => (
+          <li key={task.id} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-medium">{task.title}</span>
+            <MoveButton task={task} day={task.day} today={today} />
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="text-planner-ink text-sm">e mais {plural(more, 'tarefa', 'tarefas')}</p>}
+      {overdue.length > 1 && (
+        <Button variant="secondary" onClick={() => move(overdue, today, today)} className="mt-2 px-4">
+          Trazer todas para hoje
+        </Button>
+      )}
     </section>
   )
 }
@@ -85,7 +116,6 @@ export function Screen({ path }: { path: string[] }) {
   const [editing, setEditing] = useState<{ task: Task; repeat?: TaskRepeat } | null>(null)
 
   const repeatOf = (task: Task) => (task.repeatId ? repeats?.get(task.repeatId) : undefined)
-  const quick = quickMove(day, today)
   const open = tasks?.filter((t) => !t.completedAt) ?? []
   const done = tasks?.filter((t) => t.completedAt) ?? []
 
@@ -110,15 +140,7 @@ export function Screen({ path }: { path: string[] }) {
         <ul aria-label="Tarefas em aberto" className={LIST}>
           {open.map((task) => (
             <TaskRow key={task.id} task={task} repeat={repeatOf(task)} onEdit={() => setEditing({ task, repeat: repeatOf(task) })}>
-              <button
-                type="button"
-                aria-label={`${quick.label}: ${task.title}`}
-                onClick={() => move([task], quick.to, today)}
-                className="text-planner-ink grid min-h-12 min-w-16 shrink-0 place-items-center content-center rounded-xl px-1 text-xs font-semibold"
-              >
-                <ArrowRightIcon size={20} />
-                {quick.short}
-              </button>
+              <MoveButton task={task} day={day} today={today} />
             </TaskRow>
           ))}
         </ul>

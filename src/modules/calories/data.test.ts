@@ -12,9 +12,16 @@ import {
   parseKcal,
   parseKcalPer100g,
   recentFoods,
-  recentMeals, repeatMeal, setGoal, totalKcal, updateMeal } from './data'
+  mealsForNow,
+  recentMeals,
+  setGoal,
+  totalKcal,
+  updateMeal,
+} from './data'
 import { findFoods } from './findFoods'
 import { EVERYDAY, FOODS } from './foods'
+import { onDay } from './feedback'
+import { repeatMeal } from './recipes'
 
 const DAY = '2026-12-21'
 const at = (hour: number, minute = 0) => vi.setSystemTime(new Date(2026, 11, 21, hour, minute))
@@ -71,8 +78,27 @@ it('removes meal and XP on delete, and undo restores both', async () => {
   expect(before[1]).toHaveLength(1)
   const undo = await deleteMeal(id)
   expect([await listMeals(DAY), await listEvents()]).toEqual([[], []])
-  await undo()
+  // A second tap on delete must not take the place of the undo that works.
+  expect(await deleteMeal(id)).toBeNull()
+  await undo!()
   expect([await listMeals(DAY), await listEvents()]).toEqual(before)
+})
+
+it('offers first the meals usual at this time, then the other recent ones', async () => {
+  const eaten = [['Pão', '07:30'], ['Pão', '08:10'], ['Arroz', '08:00'], ['Arroz', '12:00'], ['Arroz', '12:30'], ['Sopa', '20:00'], ['Leite', '23:30']] as const
+  for (const [i, [name, time]] of eaten.entries()) {
+    at(9, i)
+    await addMeal(DAY, meal(name, 100, time))
+  }
+  const names = async (limit: number, now: string) => (await mealsForNow(limit, now)).map((m) => m.name)
+  expect(await names(6, '08:00')).toEqual(['Pão', 'Leite', 'Sopa', 'Arroz'])
+  expect(await names(1, '12:15')).toEqual(['Arroz'])
+  // Close across midnight.
+  expect(await names(1, '00:30')).toEqual(['Leite'])
+})
+
+it('says the day in a sentence', () => {
+  expect([DAY, '2026-12-20', '2026-12-14'].map((day) => onDay(day, DAY))).toEqual(['hoje', 'ontem', expect.stringMatching(/^em seg\., 14 de dez/)])
 })
 
 it('sets and removes the goal', async () => {
@@ -159,4 +185,6 @@ it('finds foods by any words, own foods first', () => {
   const own = [{ name: 'arroz branco cozido', kcalPer100g: 140, macrosPer100g: null }]
   expect(findFoods('arroz', own, 2)).toMatchObject([{ kcalPer100g: 140 }, { name: 'Arroz integral cozido' }])
   expect(names('  ')).toEqual([])
+  // Same food and calories, typed by hand: the macros of the list are kept.
+  expect(findFoods('arroz', [{ ...own[0]!, kcalPer100g: 128 }], 1)).toMatchObject([{ name: 'Arroz branco cozido', macrosPer100g: { carbs: 28.1 } }])
 })

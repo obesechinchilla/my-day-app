@@ -82,6 +82,11 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
         <h2 className="mt-6 mb-3 text-xl font-bold">Exercícios</h2>
+        {plan && (
+          <p className="text-muted -mt-2 mb-3 text-sm">
+            Repetições e carga valem só no primeiro treino. Depois, o app repete as do último.
+          </p>
+        )}
         <ol className="grid gap-3">
           {draft.exercises.map((exercise, index) => (
             <ExerciseFields

@@ -15,6 +15,8 @@ interface Rest {
   endsAt: number | null
   /** When it was last changed, so the bar never shows a time older than the change. */
   setAt: number
+  /** Set that started it by being marked; missing when it was started by hand. */
+  startedBy?: string
 }
 
 /** The rest of one workout. Kept on the device, so it survives a reload. */
@@ -24,17 +26,23 @@ export function useRest(sessionId: string) {
   const rest = stored?.sessionId === sessionId ? stored : null
 
   /** Call it inside a tap: phones only allow the sound at the end if it is prepared there. */
-  function set(endsAt: number | null) {
+  function set(endsAt: number | null, startedBy: string | undefined) {
     if (endsAt !== null && settings?.sound) prepareSound()
-    save({ sessionId, endsAt, setAt: Date.now() })
+    save({ sessionId, endsAt, setAt: Date.now(), startedBy })
+  }
+
+  function start(startedBy?: string) {
+    if (settings) set(Date.now() + settings.seconds * 1000, startedBy)
   }
 
   return {
     endsAt: rest?.endsAt ?? null,
     setAt: rest?.setAt ?? 0,
     settings,
-    set,
-    start: () => settings && set(Date.now() + settings.seconds * 1000),
+    set: (endsAt: number | null) => set(endsAt, rest?.startedBy),
+    start,
+    /** For when that set is unmarked: there is nothing to rest from. */
+    cancelFrom: (startedBy: string) => rest?.startedBy === startedBy && set(null, undefined),
   }
 }
 

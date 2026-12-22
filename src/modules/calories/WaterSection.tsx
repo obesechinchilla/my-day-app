@@ -18,7 +18,7 @@ export function WaterSection({ day }: { day: Day }) {
 
   async function remove(entry: WaterEntry) {
     const undo = await deleteWater(entry.id)
-    showToast('Registro de água excluído', { undo })
+    if (undo) showToast('Registro de água excluído', { undo })
   }
 
   return (

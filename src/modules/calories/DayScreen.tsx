@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { Meal } from '@/shared/db'
-import { isDay, type Day } from '@/shared/lib/dates'
+import { isDay, nowTime, type Day } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
-import { formatNumber, normalize, plural } from '@/shared/lib/text'
+import { isRepeatTap } from '@/shared/lib/tapGuard'
+import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import {
@@ -15,15 +16,16 @@ import {
   PencilIcon,
   PlusIcon,
   RepeatIcon,
-  showToast,
   TONES,
 } from '@/shared/ui'
-import { deleteMeal, getGoal, listMeals, MAX_KCAL, parseKcal, recentMeals, repeatMeal, setGoal, totalKcal, totalMacros } from './data'
+import { getGoal, listMeals, MAX_KCAL, mealKey, mealsForNow, parseKcal, setGoal, totalKcal, totalMacros } from './data'
+import { showMealSaved } from './feedback'
 import { GoalBar } from './GoalBar'
 import { GoalSheet } from './GoalSheet'
 import { MacroList } from './MacroList'
 import { MealSheet } from './MealSheet'
 import { BatchList } from './BatchList'
+import { repeatMeal } from './recipes'
 import { Tabs } from './Tabs'
 import { WaterSection } from './WaterSection'
 
@@ -46,7 +48,7 @@ export function DayScreen({ asked }: { asked?: string }) {
       </PageHeader>
       <Tabs current="day" />
       <DaySwitcher day={day} today={today} max={today} onChange={goTo} />
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
         <div className="grid min-w-0 gap-3">
           <DayTotal meals={meals} />
           <Button icon={PlusIcon} onClick={() => setSheet({ day })}>
@@ -54,9 +56,8 @@ export function DayScreen({ asked }: { asked?: string }) {
           </Button>
           <BatchList day={day} />
           <RepeatMeals day={day} />
-          <WaterSection key={day} day={day} />
         </div>
-        <section aria-labelledby="day-meals" className="min-w-0">
+        <section aria-labelledby="day-meals" className="min-w-0 lg:col-start-2 lg:row-span-2">
           <h2 id="day-meals" className="mb-2 text-lg font-bold">
             Refeições
           </h2>
@@ -81,6 +82,9 @@ export function DayScreen({ asked }: { asked?: string }) {
             ))}
           </ul>
         </section>
+        <div className="min-w-0">
+          <WaterSection key={day} day={day} />
+        </div>
       </div>
       {sheet && <MealSheet day={sheet.day} meal={sheet.meal} onClose={() => setSheet(null)} />}
     </>
@@ -133,15 +137,23 @@ function DayTotal({ meals }: { meals: Meal[] | undefined }) {
   )
 }
 
+function subscribeToReturn(notify: () => void) {
+  document.addEventListener('visibilitychange', notify)
+  return () => document.removeEventListener('visibilitychange', notify)
+}
+const currentHour = () => nowTime().slice(0, 2)
+
 function RepeatMeals({ day }: { day: Day }) {
-  const recent = useLiveQuery(() => recentMeals(6))
+  // Chosen again when the app comes back at another hour, e.g. closed at breakfast and opened at lunch.
+  const hour = useSyncExternalStore(subscribeToReturn, currentHour)
+  const recent = useLiveQuery(() => mealsForNow(6), hour)
   if (!recent?.length) return null
   // By name, not by date: a button must not change place right after a tap.
   const buttons = [...recent].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.kcal - b.kcal)
 
   async function repeat(meal: Meal) {
-    const id = await repeatMeal(meal, day)
-    showToast(`Registrado: ${meal.name}`, { undo: () => deleteMeal(id) })
+    if (isRepeatTap(`calories.repeat:${mealKey(meal)}`)) return
+    showMealSaved(meal.name, day, await repeatMeal(meal, day))
   }
 
   return (
@@ -152,7 +164,7 @@ function RepeatMeals({ day }: { day: Day }) {
       </h2>
       <ul className="grid grid-cols-2 gap-2">
         {buttons.map((meal) => (
-          <li key={`${normalize(meal.name)}|${meal.kcal}`} className="min-w-0">
+          <li key={mealKey(meal)} className="min-w-0">
             <button
               type="button"
               className="bg-surface h-full min-h-16 w-full rounded-2xl px-4 py-2 text-left transition-transform active:scale-[0.98]"

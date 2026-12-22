@@ -34,7 +34,7 @@ function ToastItem({ toast: { id, message, undo }, latest }: { toast: Toast; lat
 
   return (
     <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md items-center gap-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
-      <span className="line-clamp-2 min-w-0 py-2 pr-2 text-sm font-medium break-words">{message}</span>
+      <span className="line-clamp-3 min-w-0 py-2 pr-2 text-sm font-medium break-words">{message}</span>
       {undo && (
         <button
           type="button"
@@ -57,7 +57,7 @@ export function ToastHost() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed right-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-30 flex flex-col items-start gap-2 md:right-auto md:bottom-6 md:left-28"
+      className="pointer-events-none fixed right-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-3 z-30 flex flex-col items-start gap-2 md:right-auto md:bottom-6 md:left-28"
     >
       {toasts.map((toast, i) => (
         <ToastItem key={toast.id} toast={toast} latest={i === toasts.length - 1} />

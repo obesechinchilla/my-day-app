@@ -125,3 +125,17 @@ it('has no timer in a finished workout', async () => {
   expect(screen.queryByRole('timer')).toBeNull()
   expect(localStorage.getItem('draft:workout.rest')).toBeNull()
 })
+
+it('stops when the set that started it is unmarked, not another one', async () => {
+  const user = await open()
+  await user.click(mark(1))
+  await waitFor(() => expect(mark(1)).toHaveAttribute('aria-pressed', 'true'))
+  await user.click(mark(2))
+  await waitFor(() => expect(mark(2)).toHaveAttribute('aria-pressed', 'true'))
+  await user.click(screen.getByRole('button', { name: '+15 s de descanso' }))
+  await user.click(mark(1))
+  await waitFor(() => expect(mark(1)).toHaveAttribute('aria-pressed', 'false'))
+  expect(skip()).toBeInTheDocument()
+  await user.click(mark(2))
+  expect(skip()).toBeNull()
+})

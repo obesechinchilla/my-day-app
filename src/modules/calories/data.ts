@@ -105,15 +105,37 @@ export async function listMeals(day: Day): Promise<Meal[]> {
   return meals.sort((a, b) => a.time.localeCompare(b.time) || a.createdAt.localeCompare(b.createdAt))
 }
 
-/** Latest distinct meals (same name and kcal count as one), most recently registered first. */
-export async function recentMeals(limit: number): Promise<Meal[]> {
+/** Meals with the same key count as the same one. */
+export const mealKey = (meal: Pick<Meal, 'name' | 'kcal'>): string => `${normalize(meal.name)}|${meal.kcal}`
+
+/** Each meal with every time it was eaten, most recently registered first. */
+async function distinctMeals(): Promise<{ meal: Meal; times: string[] }[]> {
   const rows = await db.meals.orderBy('createdAt').reverse().limit(RECENT_ROWS).toArray()
-  const distinct = new Map<string, Meal>()
+  const distinct = new Map<string, { meal: Meal; times: string[] }>()
   for (const meal of rows) {
-    const key = `${normalize(meal.name)}|${meal.kcal}`
-    if (!distinct.has(key)) distinct.set(key, meal)
+    const known = distinct.get(mealKey(meal))
+    if (known) known.times.push(meal.time)
+    else distinct.set(mealKey(meal), { meal, times: [meal.time] })
   }
-  return [...distinct.values()].slice(0, limit)
+  return [...distinct.values()]
+}
+
+/** Latest distinct meals, most recently registered first. */
+export const recentMeals = async (limit: number): Promise<Meal[]> => (await distinctMeals()).slice(0, limit).map(({ meal }) => meal)
+
+const NEAR_MINUTES = 120
+
+/** Whether two `HH:MM` are close, also across midnight. */
+function isNear(a: string, b: string): boolean {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+  const apart = Math.abs(minutes(a) - minutes(b))
+  return Math.min(apart, 24 * 60 - apart) <= NEAR_MINUTES
+}
+
+/** Meals to repeat: first the ones eaten around this time at least half of the times, then the other recent ones. */
+export async function mealsForNow(limit: number, now: string = nowTime()): Promise<Meal[]> {
+  const all = (await distinctMeals()).map(({ meal, times }) => ({ meal, usual: times.filter((t) => isNear(t, now)).length * 2 >= times.length }))
+  return [...all.filter((m) => m.usual), ...all.filter((m) => !m.usual)].slice(0, limit).map(({ meal }) => meal)
 }
 
 export interface Food {
@@ -143,23 +165,20 @@ export async function addMeal(day: Day, input: MealInput): Promise<string> {
   return meal.id
 }
 
-/** Registers the same meal again on `day`, at the current time. */
-export const repeatMeal = (meal: Meal, day: Day): Promise<string> =>
-  addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time: nowTime() })
-
 export async function updateMeal(id: string, input: MealInput): Promise<void> {
   await db.meals.update(id, clean(input))
 }
 
-/** Returns the function that brings the meal and its XP back. */
-export async function deleteMeal(id: string): Promise<() => Promise<void>> {
+/** Returns the function that brings the meal and its XP back, or null when it was already deleted. */
+export async function deleteMeal(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.meals, db.xpEvents, async () => {
     const meal = await db.meals.get(id)
+    if (!meal) return null
     await db.meals.delete(id)
     const events = await removeRecordEvents(id)
     return () =>
       db.transaction('rw', db.meals, db.xpEvents, async () => {
-        if (meal) await db.meals.put(meal)
+        await db.meals.put(meal)
         await restoreEvents(events)
       })
   })

@@ -11,7 +11,7 @@ const ITEM = 'flex min-h-14 w-full flex-col items-center justify-center gap-0.5 
 function Item({ icon: Icon, label, active, pill }: { icon: ComponentType<IconProps>; label: string; active: boolean; pill: string }) {
   return (
     <>
-      <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? pill : ''}`}>
+      <span className={`grid h-8 w-full max-w-14 place-items-center rounded-full transition-colors ${active ? pill : ''}`}>
         <Icon size={22} />
       </span>
       {label}
@@ -31,7 +31,7 @@ export function Navigation({ modules }: { modules: AppModule[] }) {
   return (
     <nav
       aria-label="Principal"
-      className="bg-surface border-line fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-24 md:border-t-0 md:border-r md:pt-6"
+      className="bg-surface border-line fixed inset-x-0 bottom-0 z-20 border-t pr-16 pb-[env(safe-area-inset-bottom)] md:pr-0 md:inset-y-0 md:right-auto md:w-24 md:border-t-0 md:border-r md:pt-6"
     >
       <ul className="mx-auto flex max-w-lg md:flex-col md:gap-3 md:px-2">
         <li className="flex-1">

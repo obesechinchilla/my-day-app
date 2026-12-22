@@ -5,7 +5,7 @@ import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, CheckIcon, EmptyState, IconButton, PageHeader, PlusIcon, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
 import { listRecipes } from './recipes'
-import { addRecipesToShopping, addToShopping, clearChecked, deleteShoppingItem, formatGrams, listShopping, setChecked } from './shopping'
+import { addRecipesToShopping, addShoppingItem, clearChecked, deleteShoppingItem, formatGrams, listShopping, setChecked } from './shopping'
 import { Stepper } from './Stepper'
 import { Tabs } from './Tabs'
 
@@ -22,7 +22,12 @@ export function ShoppingScreen() {
     field.current?.focus()
     if (!name.trim()) return
     clearName('')
-    await addToShopping([{ name, grams: null }])
+    if (!(await addShoppingItem(name))) showToast(`${name.trim()} já está na lista`)
+  }
+
+  async function clearBought() {
+    const undo = await clearChecked()
+    if (undo) showToast('Comprados tirados da lista', { undo })
   }
 
   return (
@@ -54,7 +59,7 @@ export function ShoppingScreen() {
         </ul>
       )}
       {checked && (
-        <Button variant="ghost" className="mt-3 w-full" onClick={async () => showToast('Comprados tirados da lista', { undo: await clearChecked() })}>
+        <Button variant="ghost" className="mt-3 w-full" onClick={clearBought}>
           Tirar os comprados
         </Button>
       )}
@@ -65,6 +70,12 @@ export function ShoppingScreen() {
 
 function ShoppingRow({ item }: { item: ShoppingItem }) {
   const done = item.checkedAt !== null
+
+  async function remove() {
+    const undo = await deleteShoppingItem(item.id)
+    if (undo) showToast('Item excluído', { undo })
+  }
+
   return (
     <li className="flex items-center">
       <label className="has-focus-visible:outline-planner-strong flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl py-2 pl-4 has-focus-visible:outline-3">
@@ -82,7 +93,7 @@ function ShoppingRow({ item }: { item: ShoppingItem }) {
         label={`Excluir ${item.name}`}
         icon={TrashIcon}
         className="text-muted mr-1"
-        onClick={async () => showToast('Item excluído', { undo: await deleteShoppingItem(item.id) })}
+        onClick={remove}
       />
     </li>
   )
@@ -91,9 +102,11 @@ function ShoppingRow({ item }: { item: ShoppingItem }) {
 function RecipesSheet({ onClose }: { onClose: () => void }) {
   const recipes = useLiveQuery(listRecipes)
   const [times, setTimes] = useState<Record<string, number>>({})
+  const [saving, setSaving] = useState(false)
   const choices = (recipes ?? []).map((recipe) => ({ recipe, times: times[recipe.id] ?? 0 })).filter((c) => c.times > 0)
 
   async function add() {
+    setSaving(true)
     const undo = await addRecipesToShopping(choices)
     onClose()
     showToast('Ingredientes na lista de compras', { undo })
@@ -118,7 +131,7 @@ function RecipesSheet({ onClose }: { onClose: () => void }) {
               </li>
             ))}
           </ul>
-          <Button className="mt-4 w-full" disabled={!choices.length} onClick={add}>
+          <Button className="mt-4 w-full" disabled={saving || !choices.length} onClick={add}>
             Pôr na lista de compras
           </Button>
         </>

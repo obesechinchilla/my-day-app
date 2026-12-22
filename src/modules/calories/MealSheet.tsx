@@ -1,12 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { Macros, Meal } from '@/shared/db'
-import { nowTime, type Day } from '@/shared/lib/dates'
+import { formatDay, nowTime, type Day } from '@/shared/lib/dates'
 import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { Button, Sheet, showToast, TextField, TrashIcon } from '@/shared/ui'
+import { useToday } from '@/shared/lib/useToday'
+import { Button, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, parseKcal, recentMeals, updateMeal } from './data'
-import { FoodSource, FoodSuggestions, readWeight, WeightFields, type FoodError } from './FoodFields'
+import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { MacroList } from './MacroList'
 
 const MODES = [[false, 'Total'], [true, 'Por peso']] as const
@@ -40,10 +42,14 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   const gramsField = useRef<HTMLInputElement>(null)
   const per100Field = useRef<HTMLInputElement>(null)
   const saving = useRef(false)
+  const today = useToday()
 
   const read = readWeight(draft)
   const weight = 'weight' in read ? read.weight : null
   const macros = weight && macrosByWeight(weight)
+  const kcal = parseKcal(draft.kcal)
+  /** First field still to fill, where Enter on the name goes. */
+  const pending = draft.byWeight ? ('error' in read ? (read.error.field === 'grams' ? gramsField : per100Field) : null) : kcal === null ? kcalField : null
 
   const recent = useLiveQuery(() => recentMeals(50)) ?? []
   const typed = normalize(draft.name)
@@ -61,7 +67,6 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   async function save(event: FormEvent) {
     event.preventDefault()
     if (saving.current) return
-    const kcal = parseKcal(draft.kcal)
     if (draft.byWeight && 'error' in read) {
       setError(read.error)
       return (read.error.field === 'grams' ? gramsField : per100Field).current?.focus()
@@ -82,14 +87,47 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
   }
 
   async function remove(id: string) {
-    const undo = await deleteMeal(id)
-    finish()
-    showToast('Refeição excluída', { undo })
+    if (saving.current) return
+    saving.current = true
+    try {
+      const undo = await deleteMeal(id)
+      finish()
+      if (undo) showToast('Refeição excluída', { undo })
+    } finally {
+      saving.current = false
+    }
+  }
+
+  function pickRecent(m: Meal) {
+    const byWeight = m.weight && {
+      byWeight: true,
+      grams: decimalText(m.weight.grams),
+      per100: decimalText(m.weight.kcalPer100g),
+      macros: m.weight.macrosPer100g,
+    }
+    // Drawn at once, so the field exists and gets the focus inside the tap, which keeps the keyboard open.
+    flushSync(() => {
+      setDraft({ ...draft, name: m.name, kcal: String(m.kcal), ...byWeight })
+      setError(null)
+    })
+    ;(byWeight ? gramsField : kcalField).current?.focus()
   }
 
   return (
     <Sheet title={meal ? 'Editar refeição' : 'Registrar refeição'} onClose={onClose}>
       <form onSubmit={save} className="grid gap-4">
+        {day !== today && <p className="font-semibold">Dia: {formatDay(day, today)}</p>}
+        {meal && (
+          <UnsavedEdits
+            value={draft}
+            saved={initial}
+            onDiscard={() => {
+              clearDraft(initial)
+              setError(null)
+            }}
+            onRestore={setDraft}
+          />
+        )}
         <fieldset className="bg-surface grid grid-cols-2 rounded-full p-1">
           <legend className="sr-only">Como informar as calorias</legend>
           {MODES.map(([byWeight, label]) => (
@@ -116,8 +154,9 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
           <TextField
             label="Nome (opcional)"
             placeholder={draft.byWeight ? 'Ex.: arroz' : 'Refeição'}
-            enterKeyHint="next"
+            enterKeyHint={pending ? 'next' : 'done'}
             data-autofocus
+            onKeyDown={(e) => goOnEnter(e, pending)}
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
@@ -138,11 +177,7 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
                   <button
                     type="button"
                     className="bg-surface flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left"
-                    onClick={() => {
-                      setDraft({ ...draft, name: m.name, kcal: String(m.kcal) })
-                      setError(null)
-                      kcalField.current?.focus()
-                    }}
+                    onClick={() => pickRecent(m)}
                   >
                     <span className="min-w-0 truncate">{m.name}</span>
                     <span className="text-muted shrink-0 text-sm tabular-nums">{formatNumber(m.kcal)} kcal</span>

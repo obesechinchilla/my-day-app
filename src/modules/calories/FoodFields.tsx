@@ -1,4 +1,4 @@
-import { type Ref } from 'react'
+import type { KeyboardEvent, Ref, RefObject } from 'react'
 import type { FoodWeight, Macros } from '@/shared/db'
 import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -26,6 +26,13 @@ export function readWeight({ grams, per100, macros }: FoodText, maxGrams = MAX_G
   const kcalPer100g = parseKcalPer100g(per100)
   if (kcalPer100g === null) return { error: { field: 'per100', message: `Digite de 0 a ${formatNumber(MAX_KCAL_PER_100G)}.` } }
   return { weight: { grams: g, kcalPer100g, macrosPer100g: macros } }
+}
+
+/** On Enter, goes to `field` instead of saving. Without a field, Enter saves as usual. */
+export function goOnEnter(event: KeyboardEvent, field: RefObject<HTMLInputElement | null> | null) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !field) return
+  event.preventDefault()
+  field.current?.focus()
 }
 
 /** Foods that match the name. Hides once one is chosen, giving the space to the weight. */

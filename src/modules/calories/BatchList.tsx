@@ -1,22 +1,25 @@
-import { formatDay, type Day } from '@/shared/lib/dates'
+import type { Day } from '@/shared/lib/dates'
+import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, CloseIcon, IconButton, showToast } from '@/shared/ui'
-import { deleteMeal, kcalByWeight } from './data'
+import { kcalByWeight } from './data'
+import { onDay, showMealSaved } from './feedback'
 import { eatFromBatch, finishBatch, openBatches, type OpenBatch } from './recipes'
 
 async function eat(batch: OpenBatch, day: Day) {
+  if (isRepeatTap(`calories.eat:${batch.id}`)) return
   const eaten = await eatFromBatch(batch.id, day)
-  if (!eaten) return
-  showToast(`Registrado: ${batch.name}. ${eaten.left ? `Restam ${eaten.left}` : 'Era a última porção'}`, { undo: () => deleteMeal(eaten.mealId) })
+  if (eaten) showMealSaved(batch.name, day, eaten)
 }
 
 async function close(batch: OpenBatch) {
-  showToast(`${batch.name} saiu da lista`, { undo: await finishBatch(batch.id) })
+  const undo = await finishBatch(batch.id)
+  if (undo) showToast(`${batch.name} saiu da lista`, { undo })
 }
 
-/** Portions ready to eat. With `recipeId`, only that recipe's. */
+/** Portions ready to eat. With `recipeId`, only that recipe's, and its screen has the button to eat one. */
 export function BatchList({ day, recipeId }: { day: Day; recipeId?: string }) {
   const today = useToday()
   const batches = useLiveQuery(openBatches)?.filter((b) => !recipeId || b.recipeId === recipeId)
@@ -34,14 +37,16 @@ export function BatchList({ day, recipeId }: { day: Day; recipeId?: string }) {
                 <p className="font-semibold break-words">{batch.name}</p>
                 <p className="text-muted text-sm tabular-nums">
                   {plural(batch.left, 'porção', 'porções')} de {formatNumber(kcalByWeight(batch.portion))} kcal, {batch.left === 1 ? 'feita' : 'feitas'}{' '}
-                  {batch.day === today ? 'hoje' : `em ${formatDay(batch.day, today).toLowerCase()}`}
+                  {onDay(batch.day, today)}
                 </p>
               </div>
               <IconButton label={`Tirar ${batch.name} da lista`} icon={CloseIcon} className="-mt-2 -mr-2" onClick={() => close(batch)} />
             </div>
-            <Button variant="secondary" className="mt-3 w-full" aria-label={`Comi uma porção de ${batch.name}`} onClick={() => eat(batch, day)}>
-              Comi uma porção
-            </Button>
+            {!recipeId && (
+              <Button variant="secondary" className="mt-3 w-full" aria-label={`Comi uma porção de ${batch.name}`} onClick={() => eat(batch, day)}>
+                Comi uma porção
+              </Button>
+            )}
           </li>
         ))}
       </ul>

@@ -1,4 +1,4 @@
-import { db, type Batch, type FoodWeight, type Recipe, type RecipeIngredient } from '@/shared/db'
+import { db, type Batch, type FoodWeight, type Meal, type Recipe, type RecipeIngredient } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { nowIso, today, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
@@ -74,7 +74,7 @@ function validate(draft: RecipeDraft): RecipeErrors | null {
   if (!draft.ingredients.length) errors.ingredients = 'Adicione pelo menos um ingrediente.'
   if (!parseServings(draft.servings)) errors.servings = `De 1 a ${MAX_SERVINGS}.`
   if (draft.cookedGrams.trim() && parseGrams(draft.cookedGrams, MAX_RECIPE_GRAMS) === null) {
-    errors.cookedGrams = `Até ${formatNumber(MAX_RECIPE_GRAMS)} g.`
+    errors.cookedGrams = `Digite um peso de até ${formatNumber(MAX_RECIPE_GRAMS)} g ou deixe vazio.`
   }
   const portion = draftPortion(draft)
   if (portion) {
@@ -124,15 +124,16 @@ export async function saveRecipe(draft: RecipeDraft): Promise<RecipeErrors | nul
   return null
 }
 
-/** Meals and prepared portions stay. Returns the undo. */
-export async function deleteRecipe(id: string): Promise<() => Promise<void>> {
+/** Meals and prepared portions stay. Returns the undo, or null when it was already deleted. */
+export async function deleteRecipe(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.recipes, db.xpEvents, async () => {
     const recipe = await db.recipes.get(id)
+    if (!recipe) return null
     await db.recipes.delete(id)
     const events = await removeRecordEvents(id)
     return () =>
       db.transaction('rw', db.recipes, db.xpEvents, async () => {
-        if (recipe) await db.recipes.put(recipe)
+        await db.recipes.put(recipe)
         await restoreEvents(events)
       })
   })
@@ -178,24 +179,70 @@ export async function prepareBatch(recipe: Recipe, servings: number, day: Day = 
     })
 }
 
-/** Takes it off the list with portions left, e.g. given away. Returns the undo. */
-export async function finishBatch(id: string): Promise<() => Promise<void>> {
-  await db.batches.update(id, { finishedAt: nowIso() })
-  return async () => {
-    await db.batches.update(id, { finishedAt: null })
-  }
+/**
+ * Takes it off the list with portions left, e.g. given away. One nobody ate from, e.g. prepared by mistake,
+ * is deleted with its XP. Returns the undo, or null when it was already off the list.
+ */
+export async function finishBatch(id: string): Promise<(() => Promise<void>) | null> {
+  return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
+    const batch = await db.batches.get(id)
+    if (!batch || batch.finishedAt !== null) return null
+    const wasEaten = (await withLeft(batch)).left < batch.servings
+    if (wasEaten) await db.batches.update(id, { finishedAt: nowIso() })
+    else await db.batches.delete(id)
+    const events = wasEaten ? [] : await removeRecordEvents(id)
+    return () =>
+      db.transaction('rw', db.batches, db.xpEvents, async () => {
+        await db.batches.put(batch)
+        await restoreEvents(events)
+      })
+  })
+}
+
+/** A meal just registered; `left` is what remains of its batch, null when it came from none. */
+export interface Eaten {
+  mealId: string
+  left: number | null
+}
+
+/** The batch, while it is on the list. */
+async function openBatch(id: string): Promise<OpenBatch | null> {
+  const found = await db.batches.get(id)
+  if (!found || found.finishedAt !== null) return null
+  const batch = await withLeft(found)
+  return batch.left > 0 ? batch : null
 }
 
 /** Registers one portion as a meal. Null when the batch has none left, e.g. after a double tap. */
-export function eatFromBatch(batchId: string, day: Day): Promise<{ mealId: string; left: number } | null> {
+export function eatFromBatch(batchId: string, day: Day): Promise<Eaten | null> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
-    const found = await db.batches.get(batchId)
-    const batch = found && (await withLeft(found))
-    if (!batch || batch.left <= 0) return null
+    const batch = await openBatch(batchId)
+    if (!batch) return null
     const mealId = await addMeal(day, { name: batch.name, kcal: 0, weight: batch.portion, time: '', batchId })
     return { mealId, left: batch.left - 1 }
   })
 }
 
-export const eatFromRecipe = (recipe: Recipe, day: Day): Promise<string> =>
-  addMeal(day, { name: recipe.name, kcal: 0, weight: portionOf(recipe), time: '' })
+/** Eats from the oldest batch of the recipe; without one, registers a portion just cooked. */
+export function eatFromRecipe(recipe: Recipe, day: Day): Promise<Eaten> {
+  return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
+    const batch = (await openBatches()).find((b) => b.recipeId === recipe.id)
+    const eaten = batch && (await eatFromBatch(batch.id, day))
+    return eaten ?? { mealId: await addMeal(day, { name: recipe.name, kcal: 0, weight: portionOf(recipe), time: '' }), left: null }
+  })
+}
+
+/** Registers the same meal again on `day`, at the current time. One that was prepared takes a portion of the same recipe while there are any, from its batch or a newer one. */
+export function repeatMeal(meal: Meal, day: Day): Promise<Eaten> {
+  return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
+    const batch = meal.batchId ? await openBatch(meal.batchId) : null
+    if (meal.batchId && !batch) {
+      const recipeId = (await db.batches.get(meal.batchId))?.recipeId
+      const newer = (await openBatches()).find((b) => b.recipeId === recipeId)
+      const eaten = newer && (await eatFromBatch(newer.id, day))
+      if (eaten) return eaten
+    }
+    const mealId = await addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time: '', batchId: batch?.id })
+    return { mealId, left: batch && batch.left - 1 }
+  })
+}
