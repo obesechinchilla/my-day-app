@@ -40,6 +40,9 @@
   --color-notes: light-dark(#ffe680, #3d3310);
   --color-notes-strong: light-dark(#8a6500, #f2c832);
   --color-notes-ink: light-dark(#5a4100, #ffe07a);
+  --color-essentials: light-dark(#ffd9e5, #451a2b);
+  --color-essentials-strong: light-dark(#c2255c, #ff8fb3);
+  --color-essentials-ink: light-dark(#7d1138, #ffc2d6);
   --color-sleep: light-dark(#e5daff, #30234d);
   --color-sleep-strong: light-dark(#7748cc, #b89cff);
   --color-sleep-ink: light-dark(#46248a, #dacbff);

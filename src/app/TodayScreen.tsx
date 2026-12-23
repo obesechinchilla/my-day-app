@@ -3,7 +3,7 @@ import { formatLongDay } from '@/shared/lib/dates'
 import { Link } from '@/shared/lib/router'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
-import type { AppModule } from '@/shared/module'
+import type { AppModule, TodayCard } from '@/shared/module'
 import { ChevronRightIcon, ProgressBar, SettingsIcon, TONES } from '@/shared/ui'
 import { BackupReminder } from './BackupReminder'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -49,24 +49,30 @@ function ProgressBlock() {
   )
 }
 
-function ModuleCard({ module: m }: { module: AppModule }) {
-  const tone = TONES[m.tone]
+/** The cards of a module: the extra ones, then its own. */
+const cardsOf = (m: AppModule): (TodayCard & { isHalf?: boolean })[] => [
+  ...(m.extraCards ?? []),
+  { id: m.id, title: m.name, tone: m.tone, icon: m.icon, route: m.route, Summary: m.TodaySummary, isHalf: m.todaySize === 'half' },
+]
+
+function ModuleCard({ card }: { card: ReturnType<typeof cardsOf>[number] }) {
+  const tone = TONES[card.tone]
   return (
     <section
-      aria-label={m.name}
-      className={`rounded-card relative flex min-w-0 flex-col p-4 ${tone.soft} ${m.todaySize === 'full' ? 'col-span-2' : ''}`}
+      aria-label={card.title}
+      className={`rounded-card relative flex min-w-0 flex-col p-4 ${tone.soft} ${card.isHalf ? '' : 'col-span-2'}`}
     >
       <h2 className={`mb-2 ${tone.ink}`}>
         {/* The link covers the card; controls inside the summary need `relative z-10`. */}
-        <Link to={m.route} className="flex items-center gap-2 font-bold after:absolute after:inset-0 after:rounded-[inherit]">
-          <m.icon size={20} />
-          <span className="min-w-0 flex-1 truncate">{m.name}</span>
-          <ChevronRightIcon size={18} className={m.todaySize === 'half' ? 'hidden sm:block' : ''} />
+        <Link to={card.route} className="flex items-center gap-2 font-bold after:absolute after:inset-0 after:rounded-[inherit]">
+          <card.icon size={20} />
+          <span className="min-w-0 flex-1 truncate">{card.title}</span>
+          <ChevronRightIcon size={18} className={card.isHalf ? 'hidden sm:block' : ''} />
         </Link>
       </h2>
       <div className="flex-1">
         <ErrorBoundary>
-          <m.TodaySummary />
+          <card.Summary />
         </ErrorBoundary>
       </div>
     </section>
@@ -99,8 +105,8 @@ export function TodayScreen() {
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {MODULES.map((m) => (
-            <ModuleCard key={m.id} module={m} />
+          {MODULES.flatMap(cardsOf).map((card) => (
+            <ModuleCard key={card.id} card={card} />
           ))}
         </div>
       </div>

@@ -13,6 +13,7 @@ src/modules/<modulo>/
   Screen.tsx        tela; `path` traz os segmentos depois da rota
   TodaySummary.tsx  conteúdo do cartão em "Hoje"
   TodayPrompt.tsx   opcional: linha acima dos cartões, para algo que tem hora no dia
+  index.ts          `extraCards` é opcional: outros cartões do módulo em "Hoje", como o Essentials de Metas
   *.test.tsx        fluxo principal com Testing Library
 ```
 

@@ -17,7 +17,7 @@ const contrast = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-const TONES = ['planner', 'calories', 'workout', 'notes', 'sleep']
+const TONES = ['planner', 'calories', 'workout', 'notes', 'sleep', 'essentials']
 const text: [string, string][] = [
   ['ink', 'canvas'], ['ink', 'surface'], ['muted', 'canvas'], ['muted', 'surface'], ['danger', 'canvas'], ['danger', 'surface'],
   ['hero-ink', 'hero'], ['hero-muted', 'hero'], ['hero-accent', 'hero'],

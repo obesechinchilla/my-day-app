@@ -8,6 +8,14 @@ export const COMPLETE_TASK: XpAction = {
   dailyLimit: 6,
 }
 
+export const CHECK_ESSENTIAL: XpAction = {
+  id: 'planner.essential',
+  moduleId: 'planner',
+  label: 'Marcar um hábito dos Essentials',
+  xp: 5,
+  dailyLimit: 5,
+}
+
 export const ADVANCE_GOAL: XpAction = {
   id: 'planner.advance',
   moduleId: 'planner',

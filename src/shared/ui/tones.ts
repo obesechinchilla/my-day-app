@@ -6,5 +6,6 @@ export const TONES: Record<Tone, { soft: string; strong: string; ink: string; st
   calories: { soft: 'bg-calories', strong: 'bg-calories-strong', ink: 'text-calories-ink', strongText: 'text-calories-strong' },
   workout: { soft: 'bg-workout', strong: 'bg-workout-strong', ink: 'text-workout-ink', strongText: 'text-workout-strong' },
   notes: { soft: 'bg-notes', strong: 'bg-notes-strong', ink: 'text-notes-ink', strongText: 'text-notes-strong' },
+  essentials: { soft: 'bg-essentials', strong: 'bg-essentials-strong', ink: 'text-essentials-ink', strongText: 'text-essentials-strong' },
   sleep: { soft: 'bg-sleep', strong: 'bg-sleep-strong', ink: 'text-sleep-ink', strongText: 'text-sleep-strong' },
 }

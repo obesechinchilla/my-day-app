@@ -202,6 +202,24 @@ export interface Activity {
   createdAt: string
 }
 
+/** A habit for every day, on the "Essentials" card. */
+export interface Essential {
+  id: string
+  name: string
+  /** Set when it leaves the list. What was done stays. */
+  endedAt: string | null
+  createdAt: string
+}
+
+/** The habit was done on that day. */
+export interface EssentialCheck {
+  /** `essentialId|day`, so a day is never counted twice. */
+  id: string
+  essentialId: string
+  day: Day
+  createdAt: string
+}
+
 export interface Night {
   id: string
   /** Day of waking up. At most one night for each. */
@@ -407,6 +425,14 @@ export const TABLES = {
       notes: str,
       createdAt: instant,
     }),
+  },
+  essentials: {
+    indexes: 'id',
+    isValid: shape({ id, name: str, endedAt: nullable(instant), createdAt: instant }),
+  },
+  essentialChecks: {
+    indexes: 'id, essentialId, day',
+    isValid: shape({ id, essentialId: str, day: isDay, createdAt: instant }),
   },
   nights: {
     indexes: 'id, day',

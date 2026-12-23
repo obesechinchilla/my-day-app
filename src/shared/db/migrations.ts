@@ -83,6 +83,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 7, indexes: { activities: 'id, day' } },
   // Sleep.
   { version: 8, indexes: { nights: 'id, day' } },
+  // Daily habits.
+  { version: 9, indexes: { essentials: 'id', essentialChecks: 'id, essentialId, day' } },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1

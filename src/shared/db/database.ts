@@ -3,6 +3,8 @@ import { BASE_INDEXES, MIGRATIONS, type Dump, type Migration } from './migration
 import type {
   Activity,
   Batch,
+  Essential,
+  EssentialCheck,
   Goal,
   GoalAdvance,
   Meal,
@@ -51,6 +53,8 @@ export class AppDatabase extends Dexie {
   declare workoutPlans: Table<WorkoutPlan, string>
   declare workoutSessions: Table<WorkoutSession, string>
   declare activities: Table<Activity, string>
+  declare essentials: Table<Essential, string>
+  declare essentialChecks: Table<EssentialCheck, string>
   declare nights: Table<Night, string>
   declare notes: Table<Note, string>
   declare settings: Table<Setting, string>

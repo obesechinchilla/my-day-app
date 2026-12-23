@@ -3,7 +3,18 @@ import type { Achievement, XpAction } from './gamification'
 import type { IconProps } from './ui/icons'
 
 /** Colour family of a module. Classes are in `TONES` (shared/ui): soft background, strong fill, readable ink. */
-export type Tone = 'planner' | 'calories' | 'workout' | 'notes' | 'sleep'
+export type Tone = 'planner' | 'calories' | 'workout' | 'notes' | 'sleep' | 'essentials'
+
+/** A card on "Hoje". The app draws the card, title and link around `Summary`. */
+export interface TodayCard {
+  id: string
+  title: string
+  tone: Tone
+  icon: ComponentType<IconProps>
+  /** Where a tap on the card goes. */
+  route: string
+  Summary: ComponentType
+}
 
 /** The only thing `app/` knows about a module. Exported by `src/modules/<name>/index.ts`. */
 export interface AppModule {
@@ -20,6 +31,8 @@ export interface AppModule {
   Screen: ComponentType<{ path: string[] }>
   /** Content of this module's card on "Hoje". The app draws the card, title and link around it. */
   TodaySummary: ComponentType
+  /** Other cards of this module, before its own. */
+  extraCards?: TodayCard[]
   /** Optional line above the cards of "Hoje", for something that belongs to an hour of the day. Draws nothing at other times. */
   TodayPrompt?: ComponentType
   /** Width of the card on "Hoje": two "half" cards share a row on phones (about 165px each). */
