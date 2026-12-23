@@ -35,7 +35,7 @@ import {
   type NoteChanges,
 } from './data'
 import { formatInstant } from './formatInstant'
-import { lockStore } from './lockStore'
+import { lockStore, watchScreen } from './lockStore'
 import { Markdown } from './Markdown'
 import { toggleTask } from './parseMarkdown'
 import { PasswordForm } from './PasswordForm'
@@ -129,10 +129,15 @@ function Editor({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
 
   function change(changes: NoteChanges) {
     setTyped({ ...typed, ...changes })
-    const sent = { ...unsaved.current, ...changes }
+    // A failure is told by the status.
+    save({ ...unsaved.current, ...changes }).catch(() => {})
+  }
+
+  function save(sent: NoteChanges) {
     unsaved.current = sent
     const saving = lockKey ? updateLockedNote(note.id, sent, lockKey) : updateNote(note.id, sent)
-    saving.then(
+    // First in line, so the status is already right for who waits for it.
+    void saving.then(
       () => {
         // Otherwise something newer is on its way.
         if (unsaved.current === sent) unsaved.current = {}
@@ -140,6 +145,12 @@ function Editor({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
       },
       () => setStatus('failed'),
     )
+    return saving
+  }
+
+  /** Before the text in the database is used in place of the one on screen. Fails when it still cannot be saved. */
+  const saveRest = async () => {
+    if (Object.keys(unsaved.current).length) await save(unsaved.current)
   }
 
   // Coming back to this window shows what was saved meanwhile in another window, before more is typed over it.
@@ -231,13 +242,13 @@ function Editor({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
           {statusLine}
         </article>
       )}
-      <NoteActions note={{ ...note, ...fields }} lockKey={lockKey} />
+      <NoteActions note={{ ...note, ...fields }} lockKey={lockKey} saveRest={saveRest} />
     </div>
   )
 }
 
 /** Review, pin and lock. `note` has the text on screen. */
-function NoteActions({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
+function NoteActions({ note, lockKey, saveRest }: { note: Note; lockKey?: LockKey; saveRest: () => Promise<void> }) {
   const hours = hoursToReview(note, useNow())
   /** Undefined while closed; null asks for a new password. */
   const [locking, setLocking] = useState<NoteSecret | null>()
@@ -248,10 +259,17 @@ function NoteActions({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
   }
 
   async function lock(key: LockKey) {
+    const stayed = watchScreen()
+    await saveRest()
     await lockNote(note.id, key)
-    lockStore.set(key)
+    if (stayed()) lockStore.set(key)
     setLocking(undefined)
     showToast('Nota travada')
+  }
+
+  async function unlock(key: LockKey) {
+    await saveRest()
+    await unlockNote(note.id, key)
   }
 
   async function askToLock() {
@@ -285,7 +303,7 @@ function NoteActions({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
           {note.pinned ? 'Desafixar' : 'Fixar'}
         </Button>
         {lockKey ? (
-          <Button variant="secondary" icon={LockIcon} className="grow" onClick={() => unlockNote(note.id, lockKey)}>
+          <Button variant="secondary" icon={LockIcon} className="grow" onClick={() => unlock(lockKey)}>
             Tirar senha
           </Button>
         ) : (

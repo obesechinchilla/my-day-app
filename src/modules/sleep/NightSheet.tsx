@@ -21,8 +21,10 @@ interface NightSheetProps {
 export function NightSheet({ night, last, onClose }: NightSheetProps) {
   const [stored, setDraft, clearDraft] = useDraft<Draft>(`sleep.${night?.id ?? 'new'}`, EMPTY)
   const now = today()
-  const draft = night || stored.typedOn === now ? stored : EMPTY
-  const saved: NightFields = night ?? { day: now, bedTime: last?.bedTime ?? '23:00', wakeTime: last?.wakeTime ?? '07:00' }
+  /** Stays the same past midnight, so nothing typed is lost. */
+  const [openedOn] = useState(now)
+  const draft = night || stored.typedOn === openedOn ? stored : EMPTY
+  const saved: NightFields = night ?? { day: openedOn, bedTime: last?.bedTime ?? '23:00', wakeTime: last?.wakeTime ?? '07:00' }
   const fields: NightFields = { day: draft.day ?? saved.day, bedTime: draft.bedTime ?? saved.bedTime, wakeTime: draft.wakeTime ?? saved.wakeTime }
   const minutes = minutesAsleep(fields)
   const isChanged = fields.day !== saved.day || fields.bedTime !== saved.bedTime || fields.wakeTime !== saved.wakeTime
@@ -30,7 +32,7 @@ export function NightSheet({ night, last, onClose }: NightSheetProps) {
   const busy = useRef(false)
 
   const change = (changes: Partial<NightFields>) => {
-    setDraft({ ...draft, ...changes, typedOn: now })
+    setDraft({ ...draft, ...changes, typedOn: openedOn })
     setErrors({})
   }
 

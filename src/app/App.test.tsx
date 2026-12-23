@@ -22,7 +22,8 @@ describe('navigation', () => {
       // Those that do not fit in the bar are in "Mais".
       if (!link) await userEvent.click(within(nav).getByRole('button', { name: 'Mais' }))
       await userEvent.click(link ?? within(nav).getByRole('link', { name: m.name }))
-      expect(await screen.findByRole('heading', { level: 1, name: m.name })).toBeVisible()
+      // Loading may replace the heading.
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: m.name })).toBeVisible())
       if (link) expect(link).toHaveAttribute('aria-current', 'page')
     }
   })

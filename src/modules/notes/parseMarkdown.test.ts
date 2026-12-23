@@ -43,6 +43,18 @@ it('only makes links of safe addresses', () => {
   ])
 })
 
+it('keeps a parenthesis that belongs to the address', () => {
+  const href = (text: string) => parseInline(text).flatMap((p) => (p.type === 'link' ? p.href : []))
+  expect(href('https://a.com/x_(y)')).toEqual(['https://a.com/x_(y)'])
+  expect(href('(veja https://a.com/x_(y)).')).toEqual(['https://a.com/x_(y)'])
+  expect(href('(https://a.com/x)')).toEqual(['https://a.com/x'])
+})
+
+it('shows code of three backticks in one line', () => {
+  expect(plainText('```wifi 1234```\ndepois')).toContain('wifi 1234')
+  expect(parseBlocks('```js\nx\n```')).toEqual([{ type: 'code', text: 'x' }])
+})
+
 it('takes the marks away for lists', () => {
   expect(plainText('## Compras\n- [ ] **leite**\n- [ovos](https://a.com)\n1. [[Pão|pão]]')).toBe('Compras\nleite\novos\n1. pão')
 })

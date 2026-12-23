@@ -63,9 +63,9 @@ export function computeStreak(days: Iterable<Day>, today: Day) {
   let current = 0
   let longest = 0
   const first = sorted[0]
-  if (first) {
+  let start = first
+  if (first && start) {
     const misses = new Map<string, number>()
-    let start = first
     for (let day = first; day <= today; day = addDays(day, 1)) {
       if (active.has(day)) {
         current++
@@ -84,9 +84,11 @@ export function computeStreak(days: Iterable<Day>, today: Day) {
     }
   }
   const week = weekStart(today)
+  /** Days missed before the current streak began do not count against it. */
+  const began = sorted.find((day) => day >= start!)
   let missedThisWeek = 0
   for (let day = week; day < today; day = addDays(day, 1)) {
-    if (first && day > first && !active.has(day)) missedThisWeek++
+    if (began && day > began && !active.has(day)) missedThisWeek++
   }
   return { current, longest, dayOffAvailable: missedThisWeek < DAYS_OFF_PER_WEEK }
 }

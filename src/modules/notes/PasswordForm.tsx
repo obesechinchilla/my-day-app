@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { NoteSecret } from '@/shared/db'
 import { Button, TextField } from '@/shared/ui'
+import { watchScreen } from './lockStore'
 import { createKey, openKey, type LockKey } from './secret'
 
 const MIN_LENGTH = 6
@@ -12,19 +13,23 @@ export function PasswordForm({ secret, action, onKey }: { secret: NoteSecret | n
   const [error, setError] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
   const busy = useRef(false)
+  const repeatedField = useRef<HTMLInputElement>(null)
   const isNew = secret === null
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy.current) return
     if (isNew && password.length < MIN_LENGTH) return setError(`Use pelo menos ${MIN_LENGTH} letras ou números.`)
+    if (isNew && !repeated) return repeatedField.current?.focus()
     if (isNew && password !== repeated) return setError('As duas senhas estão diferentes.')
     busy.current = true
     setWorking(true)
     setError(null)
+    const stayed = watchScreen()
     try {
       const key = secret ? await openKey(password, secret) : await createKey(password)
-      if (key) await onKey(key)
+      if (key && !stayed()) setError('O app saiu da tela antes de terminar. Toque de novo.')
+      else if (key) await onKey(key)
       else setError('Senha errada. Tente de novo.')
     } catch {
       setError('Não deu certo. Nada foi alterado, tente de novo.')
@@ -52,6 +57,7 @@ export function PasswordForm({ secret, action, onKey }: { secret: NoteSecret | n
       {isNew && (
         <>
           <TextField
+            ref={repeatedField}
             label="Repita a senha"
             type="password"
             autoComplete="new-password"

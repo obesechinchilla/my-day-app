@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { computeProgress, listEvents } from '@/shared/gamification'
@@ -126,4 +126,16 @@ it('explains a repeated day, edits, and undoes a deletion', async () => {
   await screen.findByText(/começa com a primeira noite/)
   await user.click(screen.getAllByRole('button', { name: /^Desfazer/ }).at(-1)!)
   await waitFor(async () => expect(await listNights()).toMatchObject([{ wakeTime: '08:30' }]))
+})
+
+it('keeps what was typed when midnight passes', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 23, 59) })
+  render(<Screen />)
+  await userEvent.click(await button('Registrar noite'))
+  fireEvent.change(screen.getByLabelText('Dormi às'), { target: { value: '01:15' } })
+  vi.setSystemTime(new Date(2026, 11, 23, 0, 1))
+  fireEvent.change(screen.getByLabelText('Acordei às'), { target: { value: '09:00' } })
+  await userEvent.click(await button('Salvar'))
+  await waitFor(async () => expect(await listNights()).toMatchObject([night('2026-12-22', '01:15', '09:00')]))
+  vi.useRealTimers()
 })

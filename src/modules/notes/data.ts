@@ -89,12 +89,16 @@ export const noteText = ({ title, body }: Pick<Note, 'title' | 'body'>): string 
 /** Characters Obsidian does not take in the name of a note. */
 const NOT_IN_NAMES = /[\\/:*?"<>|#^[\]]/g
 
+/** `encodeURIComponent` refuses half an emoji. */
+const encode = (text: string) => encodeURIComponent(text.replace(/\p{Surrogate}/gu, ''))
+
 /** Address that opens Obsidian with a new note. Its tags cannot have spaces. */
 export function obsidianUrl(note: Note): string {
-  const name = describeNote(note).heading.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const heading = describeNote(note).heading.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ').trim()
+  const name = Array.from(heading).slice(0, 80).join('')
   const tags = note.tags.map((tag) => `  - "${tag.replace(/["\\]/g, '').replace(/\s+/g, '-')}"\n`).join('')
   const content = (tags && `---\ntags:\n${tags}---\n\n`) + note.body.trim()
-  return `obsidian://new?name=${encodeURIComponent(name || 'Nota')}&content=${encodeURIComponent(content)}`
+  return `obsidian://new?name=${encode(name || 'Nota')}&content=${encode(content)}`
 }
 
 /* ---------- Writing ---------- */

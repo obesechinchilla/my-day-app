@@ -62,6 +62,9 @@ describe('streak', () => {
   it('says whether the day off is still available', () => {
     expect(streak('xxx').dayOffAvailable).toBe(true)
     expect(streak('x.x').dayOffAvailable).toBe(false)
+    // Starting over on Wednesday, after missing Monday and Tuesday.
+    expect(streak('.....xx..x').dayOffAvailable).toBe(true)
+    expect(streak('.....xx..x.x')).toMatchObject({ current: 2, dayOffAvailable: false })
   })
   it('matches a brute-force definition on random histories', () => {
     const week = (i: number) => Math.floor(i / 7)

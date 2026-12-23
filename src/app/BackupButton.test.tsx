@@ -62,3 +62,17 @@ it('downloads elsewhere', async () => {
   expect(click).toHaveBeenCalledOnce()
   expect(await last()).toBeTruthy()
 })
+
+it('makes a new file when the second tap comes much later', async () => {
+  const share = vi.fn().mockRejectedValueOnce(failure('NotAllowedError')).mockResolvedValueOnce(undefined)
+  installed(share)
+  show()
+  await tap()
+  await screen.findByText(/Toque de novo/)
+  const now = Date.now()
+  const later = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000)
+  await tap()
+  await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+  later.mockRestore()
+  expect(share.mock.calls[1]![0].files[0]).not.toBe(share.mock.calls[0]![0].files[0])
+})

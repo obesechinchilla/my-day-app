@@ -132,3 +132,45 @@ it('checks a task while reading, and marks the note as reviewed with undo', asyn
   await user.click(await button('Desfazer'))
   expect(await screen.findByRole('region', { name: 'Revisão' })).toBeVisible()
 })
+
+function leaveAndReturn() {
+  const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  hidden.mockRestore()
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+}
+
+it('does not open a locked note when the app left the screen while the password was checked', async () => {
+  const user = userEvent.setup()
+  const note = await createNote('segredo')
+  await lockNote(note.id, await createKey('senha boa'))
+  render(<Screen path={[note.id]} />)
+  await user.type(await screen.findByLabelText('Senha'), 'senha boa{Enter}')
+  leaveAndReturn()
+  expect(await screen.findByText(/O app saiu da tela/)).toBeVisible()
+  expect(lockStore.get()).toBeNull()
+  expect(screen.queryByText('segredo')).toBeNull()
+})
+
+it('locks the text on screen even when its save had failed, and goes to the second field with Enter', async () => {
+  const user = userEvent.setup()
+  const note = await createNote('antes')
+  render(<Screen path={[note.id]} />)
+  await user.click(await button('Editar nota'))
+  const put = vi.spyOn(db.notes, 'put').mockRejectedValueOnce(new Error('full'))
+  await user.type(screen.getByLabelText('Texto'), '!')
+  await screen.findByText(/^Não foi possível salvar/)
+  put.mockRestore()
+  await user.click(await button('Travar com senha'))
+  await user.type(await screen.findByLabelText('Nova senha'), 'senha boa{Enter}')
+  expect(screen.getByLabelText('Repita a senha')).toHaveFocus()
+  await user.keyboard('senha boa{Enter}')
+  await waitFor(async () => expect((await getNote(note.id))!.secret).not.toBeNull())
+  const { secret } = (await getNote(note.id))!
+  expect(await decrypt((await openKey('senha boa', secret!))!, secret!)).toBe('antes!')
+})
+
+it('makes the Obsidian address of a name cut at an emoji', async () => {
+  const note = await createNote('a'.repeat(79) + '😀 resto \ud83d')
+  expect(new URL(obsidianUrl(note)).searchParams.get('name')).toBe('a'.repeat(79) + '😀')
+})

@@ -24,12 +24,24 @@ export type Block =
 
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
-const FENCE = /^\s*(`{3,}|~{3,})/
+/** With another backtick on the same line, it is code inside the text. */
+const FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})/
 const QUOTE = /^ {0,3}>\s?(.*)$/
 const ITEM = /^(\s*)(?:[-*+]|(\d{1,9})[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/
 const TASK = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s)/
 
 const indentOf = (space: string) => space.replace(/\t/g, '    ').length
+
+/** Without the full stop after it. A parenthesis at the end belongs to the address only when it was opened there. */
+function trimAddress(address: string): string {
+  let extra = address.split(')').length - address.split('(').length
+  let end = address.length
+  for (; end > 0; end--) {
+    const last = address[end - 1]!
+    if (last === ')' ? extra-- <= 0 : !'.,;:!?\'"*'.includes(last)) break
+  }
+  return address.slice(0, end)
+}
 
 export function parseBlocks(markdown: string): Block[] {
   const lines = markdown.split(/\r?\n/)
@@ -149,8 +161,7 @@ export function parseInline(text: string): Inline[] {
       if (SAFE_LINK.test(m[12])) parts.push({ type: 'link', href: m[12], children: parseInline(m[11]!) })
       else addText(m[0])
     } else {
-      // The full stop after an address is not part of it.
-      const href = m[0].replace(/[.,;:!?)'"*]+$/, '')
+      const href = trimAddress(m[0])
       parts.push({ type: 'link', href, children: [{ type: 'text', text: href }] })
       from = pattern.lastIndex = m.index + href.length
     }
