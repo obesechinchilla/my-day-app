@@ -5,7 +5,7 @@ import { formatMinutes, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, ChevronRightIcon, EmptyState, PageHeader, PlusIcon } from '@/shared/ui'
-import { average, lastDays, listNights, minutesAsleep } from './data'
+import { average, averageTime, lastDays, listNights, minutesAsleep } from './data'
 import { NightSheet } from './NightSheet'
 import { SleepChart } from './SleepChart'
 
@@ -23,6 +23,11 @@ export function Screen() {
   const points = lastDays(nights, range, today)
   const mean = average(points)
   const count = points.filter((p) => p.minutes !== null).length
+  const shown = nights.filter((n) => n.day >= points[0]!.day && n.day <= today)
+  const usual = [
+    ['Dormiu às', averageTime(shown.map((n) => n.bedTime))],
+    ['Acordou às', averageTime(shown.map((n) => n.wakeTime))],
+  ] as const
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -57,6 +62,19 @@ export function Screen() {
                 <p className="text-muted text-sm">Média de {plural(count, 'noite', 'noites')}</p>
                 <p className="text-sleep-ink mb-2 text-3xl font-extrabold tabular-nums">{formatMinutes(mean)}</p>
                 <SleepChart points={points} />
+                {count > 1 && (
+                  <dl className="border-line mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3 border-t pt-3">
+                    {usual.map(
+                      ([label, time]) =>
+                        time && (
+                          <div key={label}>
+                            <dt className="text-muted text-sm">{label}, em média</dt>
+                            <dd className="text-lg font-bold tabular-nums">{time}</dd>
+                          </div>
+                        ),
+                    )}
+                  </dl>
+                )}
               </>
             )}
           </section>

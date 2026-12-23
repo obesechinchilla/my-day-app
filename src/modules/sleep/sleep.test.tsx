@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { computeProgress, listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
-import { addNight, average, deleteNight, lastDays, listNights, minutesAsleep, updateNight } from './data'
+import { addNight, average, averageTime, deleteNight, lastDays, listNights, minutesAsleep, updateNight } from './data'
 import { Screen } from './Screen'
 import { SleepChart } from './SleepChart'
 import { TodayPrompt } from './TodayPrompt'
@@ -51,6 +51,12 @@ it('gives a point to each day and averages only the registered ones', async () =
   expect(points.at(-1)!.day).toBe(DAY)
   expect(average(points)).toBe(480)
   expect(average([])).toBeNull()
+})
+
+it('averages times of the day around midnight', () => {
+  expect([averageTime(['23:00', '01:00']), averageTime(['23:30', '23:50', '00:10']), averageTime(['07:00', '08:00'])]).toEqual(['00:00', '23:50', '07:30'])
+  // Opposite times have no middle.
+  expect([averageTime(['06:00', '18:00']), averageTime([])]).toEqual([null, null])
 })
 
 it('draws a dot for each night, joined, and dashed over the missing days', () => {

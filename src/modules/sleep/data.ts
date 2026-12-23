@@ -42,6 +42,15 @@ export function average(points: Point[]): number | null {
   return known.length ? Math.round(known.reduce((sum, m) => sum + m, 0) / known.length) : null
 }
 
+/** The middle of some times of the day, going around midnight: 23:00 and 01:00 give 00:00. Null when they are spread all over. */
+export function averageTime(times: string[]): string | null {
+  const angles = times.map((time) => (toMinutes(time) / 1440) * 2 * Math.PI)
+  const [x, y] = [Math.cos, Math.sin].map((f) => angles.reduce((sum, a) => sum + f(a), 0) / times.length) as [number, number]
+  if (!(Math.hypot(x, y) > 0.1)) return null
+  const minutes = (Math.round((Math.atan2(y, x) / (2 * Math.PI)) * 1440) + 1440) % 1440
+  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
 /** Call it in a transaction with the nights. */
 const isTaken = async (day: Day, exceptId?: string) => (await db.nights.where('day').equals(day).toArray()).some((n) => n.id !== exceptId)
 
