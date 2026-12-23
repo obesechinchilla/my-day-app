@@ -1,9 +1,9 @@
 import { db } from '@/shared/db'
-import type { Activity, ActivityKind } from '@/shared/db'
+import type { Activity, ActivityKind, WorkoutSession } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
-import { isDay, nowIso, today } from '@/shared/lib/dates'
+import { isDay, nowIso, today, weekStart, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
-import { formatNumber, parseDecimal } from '@/shared/lib/text'
+import { formatNumber, parseDecimal, plural } from '@/shared/lib/text'
 import { LOG_WORKOUT } from './actions'
 
 export interface ActivityType {
@@ -63,6 +63,22 @@ export async function latestActivity(): Promise<Activity | null> {
   const last = await db.activities.orderBy('day').last()
   if (!last) return null
   return (await db.activities.where('day').equals(last.day).toArray()).sort(newestFirst)[0]!
+}
+
+/** The latest of its kind with a distance or time, to register the same again. */
+export async function lastMeasured(kind: ActivityKind): Promise<Activity | null> {
+  return (await listActivities()).find((a) => a.kind === kind && (a.minutes !== null || a.km !== null)) ?? null
+}
+
+/** "3 treinos nesta semana, 5 km de corrida"; empty before the first of the week. */
+export function weekText(sessions: Pick<WorkoutSession, 'day'>[], activities: Activity[], today: Day): string {
+  const start = weekStart(today)
+  const isInWeek = ({ day }: { day: Day }) => day >= start && day <= today
+  const mine = activities.filter(isInWeek)
+  const count = sessions.filter(isInWeek).length + mine.length
+  if (count === 0) return ''
+  const km = Math.round(mine.reduce((sum, a) => sum + (a.km ?? 0), 0) * 100) / 100
+  return `${plural(count, 'treino', 'treinos')} nesta semana${km > 0 ? `, ${formatNumber(km)} km de corrida` : ''}`
 }
 
 export type ActivityFields = Pick<Activity, 'day' | 'minutes' | 'km' | 'notes'>

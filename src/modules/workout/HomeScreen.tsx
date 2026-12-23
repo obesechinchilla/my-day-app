@@ -6,7 +6,7 @@ import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, ChevronRightIcon, EmptyState, PageHeader, PencilIcon, PlusIcon, showToast, TONES } from '@/shared/ui'
-import { ACTIVITY_TYPES, describeActivity, listActivities, typeOf } from './activities'
+import { ACTIVITY_TYPES, describeActivity, listActivities, typeOf, weekText } from './activities'
 import { ActivitySheet } from './ActivitySheet'
 import { countDone, countSets, listPlans, listSessions, startWorkout } from './data'
 
@@ -147,6 +147,7 @@ function History({ sessions, activities, onEdit }: HistoryProps) {
     ...sessions.map((session) => ({ day: session.day, at: session.startedAt, session })),
     ...activities.map((activity) => ({ day: activity.day, at: activity.createdAt, activity })),
   ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at))
+  const week = weekText(sessions, activities, today)
   const row = 'flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left'
   const date = (day: Day) => <span className="inline-block first-letter:uppercase">{formatDay(day, today)}</span>
   return (
@@ -154,6 +155,7 @@ function History({ sessions, activities, onEdit }: HistoryProps) {
       <h2 id="workout-history" className="mb-3 text-xl font-bold">
         Treinos recentes
       </h2>
+      {week && <p className="text-muted -mt-2 mb-3">{week}</p>}
       <ul className="bg-surface rounded-card divide-line divide-y">
         {entries.slice(0, limit).map((entry) =>
           'session' in entry ? (

@@ -3,8 +3,9 @@ import type { Activity, ActivityKind } from '@/shared/db'
 import { isDay, today } from '@/shared/lib/dates'
 import { decimalText } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
+import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, Sheet, showFailedSave, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
-import { addActivity, deleteActivity, parseKm, parseMinutes, typeOf, updateActivity } from './activities'
+import { addActivity, deleteActivity, describeActivity, lastMeasured, parseKm, parseMinutes, typeOf, updateActivity } from './activities'
 
 interface Draft {
   /** Missing until chosen: a new one is of the day it is saved. */
@@ -25,6 +26,8 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`workout.activity.${activity?.id ?? kind}`, saved)
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const busy = useRef(false)
+  const last = useLiveQuery(() => lastMeasured(kind), kind)
+  const canRepeat = !activity && last && !draft.minutes && !draft.km
   const day = draft.day ?? today()
   const change = (changes: Partial<Draft>) => {
     setDraft({ ...draft, ...changes })
@@ -92,6 +95,15 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
             onChange={(e) => change({ minutes: e.target.value })}
           />
         </div>
+        {canRepeat && (
+          <button
+            type="button"
+            className="bg-surface min-h-11 justify-self-start rounded-full px-4 text-left text-sm font-semibold"
+            onClick={() => change({ minutes: toText(last.minutes), km: toText(last.km) })}
+          >
+            Igual ao último: {describeActivity(last)}
+          </button>
+        )}
         <TextField type="date" label="Dia" max={today()} value={day} error={errors.day} onChange={(e) => change({ day: e.target.value })} />
         <TextArea label="Anotação" rows={2} placeholder={type.notesHint} value={draft.notes} onChange={(e) => change({ notes: e.target.value })} />
         {!activity && <p className="text-muted -mt-1 text-sm">Tudo é opcional. Para só marcar que treinou, toque em Salvar.</p>}

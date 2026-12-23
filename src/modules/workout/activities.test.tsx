@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { computeProgress, listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
-import { addActivity, deleteActivity, describeActivity, latestActivity, listActivities, parseKm, parseMinutes, updateActivity } from './activities'
+import { addActivity, deleteActivity, describeActivity, latestActivity, listActivities, parseKm, parseMinutes, updateActivity, weekText } from './activities'
 import { finishWorkout, savePlan, startWorkout, updateSet } from './data'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
@@ -84,6 +84,27 @@ it('registers a run, edits it, and undoes a deletion, next to the workouts of a 
   await waitFor(() => expect(history.getAllByRole('listitem')).toHaveLength(1))
   await user.click(screen.getAllByRole('button', { name: /^Desfazer/ }).at(-1)!)
   await waitFor(() => expect(history.getAllByRole('listitem')).toHaveLength(2))
+})
+
+it('sums up the week, from Monday, and says nothing before the first workout', () => {
+  const run = (day: string, km: number | null) => ({ id: day, kind: 'run' as const, day, km, minutes: null, notes: '', createdAt: '' })
+  // 2026-12-23 is a Wednesday.
+  const said = (sessions: string[], runs: ReturnType<typeof run>[]) => weekText(sessions.map((day) => ({ day })), runs, '2026-12-23')
+  expect(said(['2026-12-20'], [run('2026-12-20', 9)])).toBe('')
+  expect(said(['2026-12-21'], [])).toBe('1 treino nesta semana')
+  expect(said(['2026-12-21', '2026-12-20'], [run('2026-12-22', 5.1), run('2026-12-23', 3.2)])).toBe('3 treinos nesta semana, 8,3 km de corrida')
+})
+
+it('repeats the last time of the same kind in one tap', async () => {
+  await addActivity('jiujitsu', { ...fields, day: addDays(DAY, -2), minutes: 90 })
+  await addActivity('jiujitsu', fields)
+  await addActivity('run', { ...fields, km: 5 })
+  const user = userEvent.setup()
+  render(<Screen path={[]} />)
+  await user.click(await button('Jiu-jitsu'))
+  await user.click(await button('Igual ao último: 1 h 30 min'))
+  expect(screen.getByLabelText('Duração (min)')).toHaveValue('90')
+  expect(screen.queryByRole('button', { name: /^Igual/ })).toBeNull()
 })
 
 it('registers jiu-jitsu with nothing filled in, and shows it on Hoje', async () => {
