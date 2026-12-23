@@ -19,9 +19,9 @@ Não fazer ainda: login, servidor, sincronização entre aparelhos, notificaçõ
 | Módulo | Pasta | Versão mínima |
 |---|---|---|
 | Planejamento | `planner` | Tarefas do dia, com horário opcional; concluir; passar para amanhã |
-| Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente |
-| Academia | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior |
-| Notas | `notes` | Captura rápida só com texto; busca; título e tags opcionais |
+| Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente; água numa garrafa que enche até a meta |
+| Academia | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício |
+| Notas Fugazes | `notes` | Captura rápida com o texto em foco, título e tags opcionais; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |
 
 A tela "Hoje" mostra nível, XP e sequência, um resumo de cada módulo e um botão de captura rápida de nota.
 
