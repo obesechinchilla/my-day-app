@@ -12,6 +12,7 @@ src/modules/<modulo>/
   data.test.ts      regras e dados
   Screen.tsx        tela; `path` traz os segmentos depois da rota
   TodaySummary.tsx  conteúdo do cartão em "Hoje"
+  TodayPrompt.tsx   opcional: linha acima dos cartões, para algo que tem hora no dia
   *.test.tsx        fluxo principal com Testing Library
 ```
 
