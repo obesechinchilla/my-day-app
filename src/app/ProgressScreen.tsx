@@ -3,6 +3,7 @@ import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
 import { PageHeader, ProgressBar, TONES, TrophyIcon } from '@/shared/ui'
 import { ALL_ACHIEVEMENTS, MODULES } from './modules'
+import { WeekByModule } from './WeekByModule'
 import { WeekDots } from './WeekDots'
 
 /** Module an achievement belongs to; none for the ones of the whole app. */
@@ -28,11 +29,12 @@ function Badge({ item }: { item: AchievementStatus }) {
 function NextItem({ item }: { item: AchievementStatus }) {
   const Icon = moduleOf(item.id)?.icon ?? TrophyIcon
   return (
-    <li className="bg-surface rounded-card flex items-center gap-3 p-3">
+    <li className="bg-surface rounded-card flex flex-wrap items-center gap-3 p-3">
       <span className="bg-line text-muted grid size-11 shrink-0 place-items-center rounded-full">
         <Icon size={22} />
       </span>
-      <div className="min-w-0 flex-1">
+      {/* With large text, below the icon. */}
+      <div className="min-w-[min(100%,8rem)] flex-1 break-words hyphens-auto">
         <h3 className="font-bold">
           {item.title}
           <span className="sr-only"> (ainda não conquistada)</span>
@@ -67,16 +69,9 @@ function Achievements({ items }: { items: AchievementStatus[] }) {
           {unlocked.length} de {items.length}
         </span>
       </h2>
-      {unlocked.length > 0 && (
-        <ul aria-label="Conquistadas" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-2">
-          {unlocked.map((a) => (
-            <Badge key={a.id} item={a} />
-          ))}
-        </ul>
-      )}
       {locked.length > 0 && (
         <>
-          <h3 className="mt-5 mb-2 text-lg font-bold">Mais perto</h3>
+          <h3 className="mb-2 text-lg font-bold">Mais perto</h3>
           <ul aria-label="Mais perto" className={list}>
             {locked.slice(0, NEXT).map((a) => (
               <NextItem key={a.id} item={a} />
@@ -93,6 +88,13 @@ function Achievements({ items }: { items: AchievementStatus[] }) {
             ))}
           </ul>
         </details>
+      )}
+      {unlocked.length > 0 && (
+        <ul aria-label="Conquistadas" className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-2">
+          {unlocked.map((a) => (
+            <Badge key={a.id} item={a} />
+          ))}
+        </ul>
       )}
     </section>
   )
@@ -141,6 +143,8 @@ export function ProgressScreen() {
             {progress.dayOffAvailable ? 'A desta semana está disponível.' : 'A desta semana já foi usada.'}
           </p>
         </section>
+
+        <WeekByModule events={data.events} today={today} />
 
         <Achievements items={achievements} />
 

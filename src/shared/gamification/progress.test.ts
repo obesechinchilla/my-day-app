@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { XpEvent } from '@/shared/db'
 import { addDays } from '@/shared/lib/dates'
-import { achievementStatus, computeProgress, computeStreak, levelForXp, xpForLevel } from './progress'
+import { achievementStatus, computeProgress, computeStreak, levelForXp, weekByModule, xpForLevel } from './progress'
 
 let n = 0
 const event = (over: Partial<XpEvent> = {}): XpEvent => {
@@ -86,6 +86,13 @@ describe('streak', () => {
       expect(result.longest, pattern).toBe(Math.max(...Array.from(pattern, (_, i) => best(i))))
     }
   })
+})
+
+it('tells the days of this week with something registered, for each module', () => {
+  // 2026-12-23 is a Wednesday.
+  const events = [event({ day: '2026-12-21' }), event({ day: '2026-12-21' }), event({ day: '2026-12-20' }), event({ day: '2026-12-23', moduleId: 'sleep' })]
+  const week = (...on: number[]) => Array.from({ length: 7 }, (_, i) => on.includes(i))
+  expect(weekByModule(events, '2026-12-23')).toEqual({ notes: week(0), sleep: week(2) })
 })
 
 describe('achievements', () => {

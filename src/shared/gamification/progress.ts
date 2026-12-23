@@ -130,6 +130,18 @@ export function computeProgress(events: XpEvent[], today: Day): Progress {
   }
 }
 
+/** For each module, which days of the week of `today`, from Monday, have something registered. */
+export function weekByModule(events: XpEvent[], today: Day): Record<string, boolean[]> {
+  const start = weekStart(today)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  const weeks: Record<string, boolean[]> = {}
+  for (const { day, moduleId } of events) {
+    const index = days.indexOf(day)
+    if (index >= 0) (weeks[moduleId] ??= days.map(() => false))[index] = true
+  }
+  return weeks
+}
+
 export function metricValue(metric: Metric, progress: Progress): number {
   switch (metric.type) {
     case 'actionCount':
