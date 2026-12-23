@@ -162,10 +162,20 @@ export function closeGoal(id: string, status: 'achieved' | 'setAside'): Promise<
   })
 }
 
-export function reopenGoal(id: string): Promise<void> {
+/** Returns the undo, which keeps the day it was closed, or null when it was already open. */
+export function reopenGoal(id: string): Promise<(() => Promise<void>) | null> {
   return db.transaction('rw', db.goals, db.xpEvents, async () => {
+    const goal = await db.goals.get(id)
+    if (!goal || goal.status === 'active') return null
     await db.goals.update(id, { status: 'active', closedAt: null })
-    await undoAction(ACHIEVE_GOAL, id)
+    const events = await undoAction(ACHIEVE_GOAL, id)
+    return () =>
+      db.transaction('rw', db.goals, db.xpEvents, async () => {
+        // It may have been deleted or closed again since.
+        if ((await db.goals.get(id))?.status !== 'active') return
+        await db.goals.update(id, { status: goal.status, closedAt: goal.closedAt, focused: false })
+        await restoreEvents(events)
+      })
   })
 }
 
@@ -184,20 +194,33 @@ export function deleteGoal(id: string): Promise<(() => Promise<void>) | null> {
     const parts = await db.goals.filter((g) => g.parentId === id).primaryKeys()
     const tasks = await db.tasks.where('goalId').equals(id).primaryKeys()
     const repeats = await db.taskRepeats.filter((r) => r.goalId === id).primaryKeys()
-    const link = async (goalId: string | null) => {
-      for (const part of parts) await db.goals.update(part, { parentId: goalId })
-      for (const task of tasks) await db.tasks.update(task, { goalId })
-      for (const repeat of repeats) await db.taskRepeats.update(repeat, { goalId })
+    const occurrences = new Set(await db.tasks.where('repeatId').anyOf(repeats).primaryKeys())
+    for (const part of parts) await db.goals.update(part, { parentId: null })
+    for (const task of tasks) await db.tasks.update(task, { goalId: null })
+    for (const repeat of repeats) await db.taskRepeats.update(repeat, { goalId: null })
+    /** Links again only what still has no goal: another one may have been chosen since. */
+    const linkAgain = async () => {
+      const withParts = new Set((await db.goals.toArray()).map((g) => g.parentId))
+      // One that got parts of its own can no longer be a part.
+      for (const part of parts) {
+        if (!withParts.has(part)) await db.goals.where('id').equals(part).and((g) => !g.parentId).modify({ parentId: id })
+      }
+      await db.tasks.where('id').anyOf(tasks).and((t) => !t.goalId).modify({ goalId: id })
+      const rules = await db.taskRepeats.where('id').anyOf(repeats).and((r) => !r.goalId).primaryKeys()
+      await db.taskRepeats.where('id').anyOf(rules).modify({ goalId: id })
+      // Days opened since the deletion were created without the goal.
+      await db.tasks.where('repeatId').anyOf(rules).and((t) => !t.goalId && !occurrences.has(t.id)).modify({ goalId: id })
     }
-    await link(null)
     await db.goalAdvances.bulkDelete(advances.map((a) => a.id))
     await db.goals.delete(id)
     return () =>
       db.transaction('rw', tables, async () => {
+        const parent = goal.parentId ? await db.goals.get(goal.parentId) : undefined
+        const parentId = parent && !parent.parentId ? parent.id : null
         // Another goal may have taken its place on "Hoje".
-        await db.goals.put({ ...goal, focused: goal.focused && (await countFocused()) < MAX_FOCUSED })
+        await db.goals.put({ ...goal, parentId, focused: goal.focused && (await countFocused()) < MAX_FOCUSED })
         await db.goalAdvances.bulkPut(advances)
-        await link(id)
+        await linkAgain()
         await restoreEvents(events)
       })
   })

@@ -29,9 +29,11 @@ export function EditTask({ task, repeat, goals, today, onClose }: EditTaskProps)
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`planner.edit.${task.id}`, {})
   const [error, setError] = useState<string | null>(null)
   const [weekdaysError, setWeekdaysError] = useState(false)
-  const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time, goalId: draft.goalId === undefined ? task.goalId : draft.goalId }
   // One that ended stays while the task still has it.
   const choices = goals.filter((g) => g.status === 'active' || g.id === task.goalId)
+  // A goal chosen in an old draft may have been deleted or closed since.
+  const goalId = draft.goalId === undefined ? task.goalId : (choices.find((g) => g.id === draft.goalId)?.id ?? null)
+  const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time, goalId }
   const weekdays = draft.weekdays ?? repeat?.weekdays ?? []
   const next = Boolean(repeat && draft.next)
   const showWeekdays = repeat ? next : draft.weekdays !== undefined

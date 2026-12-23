@@ -61,7 +61,9 @@ export function GoalSheet({ goal, views, onClose, onDeleted }: GoalSheetProps) {
     }
     setErrors(found)
     if (Object.keys(found).length) return
-    const fields = { name: draft.name, horizon: draft.horizon, targetDay: draft.targetDay || null, targetCount, parentId: draft.parentId }
+    // It may have been deleted or closed since it was chosen.
+    const parentId = parents.find((g) => g.id === draft.parentId)?.id ?? null
+    const fields = { name: draft.name, horizon: draft.horizon, targetDay: draft.targetDay || null, targetCount, parentId }
     void once(async () => {
       if (goal) await updateGoal(goal.id, fields)
       else await addGoal(fields, draft.focus)

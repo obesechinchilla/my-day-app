@@ -120,6 +120,50 @@ it('deletes a goal with its advances, keeping tasks and parts, and undoes all of
   expect(await dump()).toEqual(before)
 })
 
+it('undoes a deletion without touching what was chosen since', async () => {
+  const [a, b] = [await addGoal(fields('A')), await addGoal(fields('B'))]
+  const kept = await addTask({ title: 'Fica', day: DAY, goalId: a.id })
+  const moved = await addTask({ title: 'Muda', day: DAY, goalId: a.id })
+  await addRepeat({ title: 'Todo dia', day: DAY, goalId: a.id }, EVERY_DAY)
+  const part = await addGoal(fields('Parte', { parentId: a.id }))
+  const grown = await addGoal(fields('Cresceu', { parentId: a.id }))
+  const undo = await deleteGoal(a.id)
+  await updateTask(moved.id, { title: 'Muda', day: DAY, goalId: b.id })
+  await addGoal(fields('Neta', { parentId: grown.id }))
+  const tomorrow = addDays(DAY, 1)
+  await createOccurrences(tomorrow)
+  expect((await listTasks(tomorrow))[0]!.goalId).toBeNull()
+  await undo!()
+  const goalOf = async (id: string) => (await db.tasks.get(id))!.goalId
+  expect([await goalOf(kept.id), await goalOf(moved.id)]).toEqual([a.id, b.id])
+  expect((await listTasks(tomorrow))[0]!.goalId).toBe(a.id)
+  expect((await db.goals.get(part.id))!.parentId).toBe(a.id)
+  expect((await db.goals.get(grown.id))!.parentId).toBeNull()
+})
+
+it('brings a part back alone when the bigger goal is gone or became a part', async () => {
+  const [top, big] = [await addGoal(fields('Topo')), await addGoal(fields('Maior'))]
+  const part = await addGoal(fields('Parte', { parentId: big.id }))
+  const undo = await deleteGoal(part.id)
+  await updateGoal(big.id, fields('Maior', { parentId: top.id }))
+  await undo!()
+  expect((await db.goals.get(part.id))!.parentId).toBeNull()
+})
+
+it('undoes a reopening, keeping the day it was closed', async () => {
+  const goal = await addGoal(fields('A'))
+  await closeGoal(goal.id, 'achieved')
+  await db.goals.update(goal.id, { closedAt: '2026-01-05T12:00:00.000Z' })
+  const before = await dump()
+  const undo = await reopenGoal(goal.id)
+  expect(await reopenGoal(goal.id)).toBeNull()
+  expect(await listEvents()).toEqual([])
+  await undo!()
+  expect(await dump()).toEqual(before)
+  await undo!()
+  expect(await dump()).toEqual(before)
+})
+
 it('takes the goal to every repetition, and leaves it alone when not told', async () => {
   const goal = await addGoal(fields('Ler'))
   const task = await addTask({ title: 'Ler', day: DAY, goalId: goal.id })

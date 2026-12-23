@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import type { GoalAdvance } from '@/shared/db'
 import { formatDay, toDay } from '@/shared/lib/dates'
 import { Link, navigate } from '@/shared/lib/router'
@@ -38,16 +38,27 @@ function Goal({ view, views }: { view: GoalView; views: GoalView[] }) {
   const [sheet, setSheet] = useState<'edit' | 'advance' | 'focus' | GoalAdvance | null>(null)
   const [celebrating, setCelebrating] = useState(false)
   const [limit, setLimit] = useState(PAGE)
+  const heading = useRef<HTMLHeadingElement>(null)
+  /** The button just used goes away, and the focus with it. */
+  const focusName = () => heading.current?.focus({ preventScroll: true })
   const isActive = goal.status === 'active'
   const horizon = HORIZONS.find((h) => h.value === goal.horizon)!
 
   async function close(status: 'achieved' | 'setAside') {
     const undo = await closeGoal(goal.id, status)
     if (!undo) return
+    focusName()
     setCelebrating(status === 'achieved')
     showToast(status === 'achieved' ? 'Meta conquistada!' : 'Meta deixada de lado', { undo })
     // The result is at the top.
     window.scrollTo({ top: 0 })
+  }
+
+  async function reopen() {
+    const undo = await reopenGoal(goal.id)
+    if (!undo) return
+    focusName()
+    showToast('Meta reaberta', { undo })
   }
 
   async function toggleFocus() {
@@ -76,7 +87,7 @@ function Goal({ view, views }: { view: GoalView; views: GoalView[] }) {
         </div>
       )}
 
-      <h2 className="text-2xl leading-tight font-extrabold break-words">{goal.name}</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-2xl leading-tight font-extrabold break-words">{goal.name}</h2>
       <p className="text-muted mt-1">
         {horizon.name} prazo
         {goal.targetDay && `, até ${formatDay(goal.targetDay, today).toLowerCase()}`}
@@ -109,7 +120,7 @@ function Goal({ view, views }: { view: GoalView; views: GoalView[] }) {
         </>
       )}
       {!isActive && (
-        <Button variant="secondary" icon={RepeatIcon} className="mt-4 w-full" onClick={() => reopenGoal(goal.id)}>
+        <Button variant="secondary" icon={RepeatIcon} className="mt-4 w-full" onClick={reopen}>
           Reabrir meta
         </Button>
       )}

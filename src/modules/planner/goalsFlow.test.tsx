@@ -5,7 +5,7 @@ import { today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
 import { addTask, listTasks, setTaskDone } from './data'
-import { addAdvance, addGoal, listGoals, type GoalFields } from './goals'
+import { addAdvance, addGoal, closeGoal, listGoals, type GoalFields } from './goals'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
 
@@ -97,6 +97,35 @@ it('suggests closing at the number, celebrates, and reopens', async () => {
   await user.click(await button('Desfazer'))
   expect(await screen.findByText('Nenhuma meta encerrada')).toBeVisible()
   expect((await listGoals())[0]!.goal).toMatchObject({ status: 'active', focused: true })
+})
+
+it('forgets a goal chosen in a draft when it is closed before saving', async () => {
+  const goal = await addGoal(fields('Correr'))
+  const task = await addTask({ title: 'Treinar', day: today() })
+  const user = open('/planejamento')
+  await user.click(await button(/^Editar Treinar/))
+  await user.selectOptions(await screen.findByLabelText('Meta'), 'Correr')
+  await user.click(await button('Fechar'))
+  await closeGoal(goal.id, 'achieved')
+  await addGoal(fields('Outra'))
+  await user.click(await button(/^Editar Treinar/))
+  await waitFor(() => expect(screen.getByLabelText('Meta')).toHaveDisplayValue('Sem meta'))
+  await user.type(screen.getByLabelText('Título'), ' hoje')
+  await user.click(await button('Salvar'))
+  await waitFor(async () => expect((await listTasks(today()))[0]).toMatchObject({ id: task.id, title: 'Treinar hoje', goalId: null }))
+})
+
+it('keeps the keyboard in place when closing and reopening', async () => {
+  const goal = await addGoal(fields('Correr'))
+  const user = open(`/planejamento/metas/${goal.id}`)
+  ;(await button('Conquistada')).focus()
+  await user.keyboard('{Enter}')
+  await button('Reabrir meta')
+  expect(screen.getByRole('heading', { name: 'Correr' })).toHaveFocus()
+  await user.click(await button('Reabrir meta'))
+  expect(await screen.findByText('Meta reaberta')).toBeVisible()
+  await user.click(screen.getAllByRole('button', { name: 'Desfazer' }).at(-1)!)
+  expect(await button('Reabrir meta')).toBeVisible()
 })
 
 it('asks which goal leaves when three are in focus, and deletes with undo', async () => {
