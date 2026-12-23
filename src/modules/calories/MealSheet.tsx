@@ -6,12 +6,13 @@ import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { Button, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
-import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, parseKcal, recentMeals, updateMeal } from './data'
+import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
+import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, updateMeal } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { focusWeight } from './focusWeight'
 import { showMealSaved } from './feedback'
 import { MacroList } from './MacroList'
+import { repeatMeal } from './recipes'
 
 const MODES = [[false, 'Total'], [true, 'Por peso']] as const
 
@@ -20,10 +21,12 @@ interface MealSheetProps {
   day: Day
   /** Meal to edit; without it, registers a new one. */
   meal?: Meal
+  /** Before anything is typed, offers usual meals to repeat with one tap. For where they are not already on the screen. */
+  canRepeat?: boolean
   onClose: () => void
 }
 
-export function MealSheet({ day, meal, onClose }: MealSheetProps) {
+export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetProps) {
   // An empty time means "not changed", so an old draft never brings back an old hour.
   const [lastByWeight, rememberByWeight] = useDraft('calories.byWeight', false)
   const initial = {
@@ -65,6 +68,22 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
       : recent
           .filter((m) => normalize(m.name).includes(typed) && !(normalize(m.name) === typed && String(m.kcal) === draft.kcal))
           .slice(0, 3)
+  const usual = useLiveQuery(() => (canRepeat ? mealsForNow(3) : Promise.resolve([]))) ?? []
+  // Past midnight, the current time would no longer be of that day.
+  const showsUsual = !typed && !draft.kcal && !draft.byWeight && day === today && usual.length > 0
+
+  async function repeat(chosen: Meal) {
+    if (saving.current) return
+    saving.current = true
+    try {
+      const eaten = await repeatMeal(chosen, day)
+      onClose()
+      showMealSaved(day, eaten)
+    } finally {
+      saving.current = false
+    }
+  }
+
   function finish() {
     clearDraft(initial)
     onClose()
@@ -171,6 +190,28 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
+          {showsUsual && (
+            <>
+              <h3 id="usual-meals" className="mt-3 mb-1 text-sm font-semibold">
+                Repetir com um toque
+              </h3>
+              <ul aria-labelledby="usual-meals" className="grid gap-1">
+                {usual.map((m) => (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      className="bg-calories text-calories-ink flex min-h-11 w-full items-center gap-2 rounded-xl px-3.5 py-2 text-left font-medium"
+                      onClick={() => repeat(m)}
+                    >
+                      <RepeatIcon size={18} />
+                      <span className="min-w-0 flex-1 truncate">{m.name}</span>{' '}
+                      <span className="shrink-0 text-sm tabular-nums">{formatNumber(m.kcal)} kcal</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {!draft.byWeight && suggestions.length > 0 && (
             <ul aria-label="Refeições recentes parecidas" className="mt-2 grid gap-1">
               {suggestions.map((m) => (

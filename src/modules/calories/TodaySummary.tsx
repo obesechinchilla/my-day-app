@@ -17,7 +17,7 @@ export function TodaySummary() {
     <>
       <DaySummary onAdd={setAdding} />
       {/* Outside of what loads again at midnight. */}
-      {adding && <MealSheet day={adding} onClose={() => setAdding(null)} />}
+      {adding && <MealSheet day={adding} canRepeat onClose={() => setAdding(null)} />}
     </>
   )
 }

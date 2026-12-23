@@ -65,8 +65,17 @@ export function BackLink({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttrib
   )
 }
 
+/** An address typed or cut by hand may not be valid: it stays as it is, and no record has that id. */
+function decode(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
 /** Path segments after `route`, or null when `path` is outside it. */
 export function matchRoute(path: string, route: string): string[] | null {
   if (path !== route && !path.startsWith(`${route}/`)) return null
-  return path.slice(route.length).split('/').filter(Boolean).map(decodeURIComponent)
+  return path.slice(route.length).split('/').filter(Boolean).map(decode)
 }

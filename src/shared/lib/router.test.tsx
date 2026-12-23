@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { BackLink, navigate, usePath } from './router'
+import { BackLink, matchRoute, navigate, usePath } from './router'
 
 function Page() {
   return (
@@ -80,4 +80,9 @@ it('goes back once for two quick taps', async () => {
   navigate('/hoje', { replace: true })
   expect(goesBack).toHaveBeenCalledTimes(2)
   await at('/hoje')
+})
+
+it('does not break on an address that is not valid', () => {
+  expect(matchRoute('/notas/%E0%A4%A', '/notas')).toEqual(['%E0%A4%A'])
+  expect(matchRoute('/notas/a%20b', '/notas')).toEqual(['a b'])
 })
