@@ -1,6 +1,7 @@
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { BASE_INDEXES, MIGRATIONS, type Dump, type Migration } from './migrations'
 import type {
+  Activity,
   Batch,
   Goal,
   GoalAdvance,
@@ -48,6 +49,7 @@ export class AppDatabase extends Dexie {
   declare water: Table<WaterEntry, string>
   declare workoutPlans: Table<WorkoutPlan, string>
   declare workoutSessions: Table<WorkoutSession, string>
+  declare activities: Table<Activity, string>
   declare notes: Table<Note, string>
   declare settings: Table<Setting, string>
   declare xpEvents: Table<XpEvent, string>

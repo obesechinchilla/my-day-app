@@ -33,7 +33,7 @@ function OpenSession({ id }: { id: string }) {
 function NotFound({ title }: { title: string }) {
   return (
     <>
-      <PageHeader title="Academia" back="/academia" />
+      <PageHeader title="Treino" back="/academia" />
       <EmptyState title={title}>
         <Link to="/academia" className="inline-flex min-h-11 items-center font-bold underline">
           Ver fichas e treinos

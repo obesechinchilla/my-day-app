@@ -188,6 +188,20 @@ export interface WorkoutSession {
   exercises: SessionExercise[]
 }
 
+export type ActivityKind = 'run' | 'jiujitsu'
+
+/** A workout without a plan of exercises. Only the kind and the day are always known. */
+export interface Activity {
+  id: string
+  kind: ActivityKind
+  day: Day
+  minutes: number | null
+  /** Only for kinds with a distance. */
+  km: number | null
+  notes: string
+  createdAt: string
+}
+
 /** Text encrypted with a password. The salt also tells which password it was. All in base64. */
 export interface NoteSecret {
   salt: string
@@ -370,6 +384,18 @@ export const TABLES = {
           sets: list(shape({ reps: nullable(num), load: nullable(num), rir: nullable(num), done: bool })),
         }),
       ),
+    }),
+  },
+  activities: {
+    indexes: 'id, day',
+    isValid: shape({
+      id,
+      kind: oneOf('run', 'jiujitsu'),
+      day: isDay,
+      minutes: nullable(num),
+      km: nullable(num),
+      notes: str,
+      createdAt: instant,
     }),
   },
   notes: {

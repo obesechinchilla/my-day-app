@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import type { WorkoutPlan, WorkoutSession } from '@/shared/db'
-import { formatDay } from '@/shared/lib/dates'
+import type { Activity, ActivityKind, WorkoutPlan, WorkoutSession } from '@/shared/db'
+import { formatDay, type Day } from '@/shared/lib/dates'
 import { Link, navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, ChevronRightIcon, EmptyState, PageHeader, PencilIcon, PlusIcon, showToast, TONES } from '@/shared/ui'
+import { ACTIVITY_TYPES, describeActivity, listActivities, typeOf } from './activities'
+import { ActivitySheet } from './ActivitySheet'
 import { countDone, countSets, listPlans, listSessions, startWorkout } from './data'
 
 const HISTORY_PAGE = 10
@@ -13,15 +15,29 @@ const HISTORY_PAGE = 10
 export function HomeScreen() {
   const plans = useLiveQuery(listPlans)
   const sessions = useLiveQuery(listSessions)
-  if (!plans || !sessions) return <PageHeader title="Academia" />
+  const activities = useLiveQuery(listActivities)
+  const [sheet, setSheet] = useState<{ kind: ActivityKind; activity?: Activity } | null>(null)
+  if (!plans || !sessions || !activities) return <PageHeader title="Treino" />
 
   const active = sessions.find((s) => s.finishedAt === null)
   const finished = sessions.filter((s) => s.finishedAt !== null)
 
   return (
     <>
-      <PageHeader title="Academia" />
+      <PageHeader title="Treino" />
       {active && <ContinueCard session={active} />}
+      <section aria-labelledby="workout-others" className="mb-6">
+        <h2 id="workout-others" className="mb-3 text-xl font-bold">
+          Registrar
+        </h2>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
+          {ACTIVITY_TYPES.map(({ kind, name }) => (
+            <Button key={kind} variant="secondary" icon={PlusIcon} className="px-3!" onClick={() => setSheet({ kind })}>
+              {name}
+            </Button>
+          ))}
+        </div>
+      </section>
       <section aria-labelledby="workout-plans">
         <h2 id="workout-plans" className="mb-3 text-xl font-bold">
           Fichas
@@ -47,17 +63,18 @@ export function HomeScreen() {
         </Button>
       </section>
       {finished.length > 0 && (
-        <>
-          <Link
-            to="/academia/historico"
-            className="bg-surface rounded-card mt-8 flex min-h-14 items-center gap-3 px-4 py-2 font-semibold"
-          >
-            <span className="min-w-0 flex-1">Evolução das cargas</span>
-            <ChevronRightIcon size={18} />
-          </Link>
-          <History sessions={finished} />
-        </>
+        <Link
+          to="/academia/historico"
+          className="bg-surface rounded-card mt-8 flex min-h-14 items-center gap-3 px-4 py-2 font-semibold"
+        >
+          <span className="min-w-0 flex-1">Evolução das cargas</span>
+          <ChevronRightIcon size={18} />
+        </Link>
       )}
+      {finished.length + activities.length > 0 && (
+        <History sessions={finished} activities={activities} onEdit={(activity) => setSheet({ kind: activity.kind, activity })} />
+      )}
+      {sheet && <ActivitySheet {...sheet} onClose={() => setSheet(null)} />}
     </>
   )
 }
@@ -114,33 +131,60 @@ function PlanCard({ plan, last }: { plan: WorkoutPlan; last?: WorkoutSession }) 
   )
 }
 
-function History({ sessions }: { sessions: WorkoutSession[] }) {
+type Entry = { day: Day; at: string } & ({ session: WorkoutSession } | { activity: Activity })
+
+interface HistoryProps {
+  sessions: WorkoutSession[]
+  activities: Activity[]
+  onEdit: (activity: Activity) => void
+}
+
+/** Workouts of every kind, latest first. */
+function History({ sessions, activities, onEdit }: HistoryProps) {
   const today = useToday()
   const [limit, setLimit] = useState(HISTORY_PAGE)
+  const entries: Entry[] = [
+    ...sessions.map((session) => ({ day: session.day, at: session.startedAt, session })),
+    ...activities.map((activity) => ({ day: activity.day, at: activity.createdAt, activity })),
+  ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at))
+  const row = 'flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left'
+  const date = (day: Day) => <span className="inline-block first-letter:uppercase">{formatDay(day, today)}</span>
   return (
     <section aria-labelledby="workout-history" className="mt-8">
       <h2 id="workout-history" className="mb-3 text-xl font-bold">
         Treinos recentes
       </h2>
       <ul className="bg-surface rounded-card divide-line divide-y">
-        {sessions.slice(0, limit).map((s) => (
-          <li key={s.id}>
-            <Link to={`/academia/treino/${s.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold break-words">{s.planName}</span>
-                <span className="text-muted block text-sm">
-                  <span className="inline-block first-letter:uppercase">{formatDay(s.day, today)}</span>
+        {entries.slice(0, limit).map((entry) =>
+          'session' in entry ? (
+            <li key={entry.session.id}>
+              <Link to={`/academia/treino/${entry.session.id}`} className={row}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold break-words">{entry.session.planName}</span>
+                  <span className="text-muted block text-sm">{date(entry.day)}</span>
                 </span>
-              </span>
-              <span className={`shrink-0 text-sm font-semibold ${TONES.workout.strongText}`}>
-                {plural(countDone(s), 'série', 'séries')}
-              </span>
-              <ChevronRightIcon size={18} />
-            </Link>
-          </li>
-        ))}
+                <span className={`shrink-0 text-sm font-semibold ${TONES.workout.strongText}`}>
+                  {plural(countDone(entry.session), 'série', 'séries')}
+                </span>
+                <ChevronRightIcon size={18} />
+              </Link>
+            </li>
+          ) : (
+            <li key={entry.activity.id}>
+              <button type="button" aria-haspopup="dialog" className={row} onClick={() => onEdit(entry.activity)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{typeOf(entry.activity.kind).name}</span>{' '}
+                  <span className={`block text-sm font-semibold ${TONES.workout.strongText}`}>{describeActivity(entry.activity)}</span>{' '}
+                  {entry.activity.notes && <span className="line-clamp-2 text-sm break-words">{entry.activity.notes}</span>}{' '}
+                  <span className="text-muted block text-sm">{date(entry.day)}</span>
+                </span>
+                <ChevronRightIcon size={18} />
+              </button>
+            </li>
+          ),
+        )}
       </ul>
-      {sessions.length > limit && (
+      {entries.length > limit && (
         <Button variant="ghost" className="mt-2 w-full" onClick={() => setLimit(limit + HISTORY_PAGE)}>
           Ver mais
         </Button>

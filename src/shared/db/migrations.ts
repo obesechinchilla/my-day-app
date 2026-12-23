@@ -79,6 +79,8 @@ export const MIGRATIONS: Migration[] = [
       taskRepeats: (dump.taskRepeats ?? []).map((repeat) => ({ ...(repeat as object), goalId: null })),
     }),
   },
+  // Workouts without a plan, such as running.
+  { version: 7, indexes: { activities: 'id, day' } },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1

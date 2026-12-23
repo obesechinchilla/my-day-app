@@ -151,6 +151,20 @@ describe('migrations', () => {
     })
     expect(() => parseBackup(file(6, { goals: [{ id: 'g', status: 'lost' }] }))).toThrow(BackupError)
   })
+  it('adds the table of other workouts to version 6', async () => {
+    const goal = { id: 'g1', name: 'Correr', horizon: 'short', targetDay: null, targetCount: null, parentId: null, focused: true, status: 'active', closedAt: null, createdAt: at }
+    const old = new AppDatabase('migration-7', MIGRATIONS.filter((m) => m.version <= 6))
+    await old.table('goals').add(goal)
+    old.close()
+    const upgraded = new AppDatabase('migration-7')
+    expect(await upgraded.goals.toArray()).toEqual([goal])
+    expect(await upgraded.activities.count()).toBe(0)
+    upgraded.close()
+    await Dexie.delete('migration-7')
+
+    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 6, tables: { goals: [goal] } }))
+    expect(backup.tables).toMatchObject({ goals: [goal], activities: [] })
+  })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })
     const declared = Object.fromEntries(Object.entries(TABLES).map(([name, t]) => [name, t.indexes]))

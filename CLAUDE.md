@@ -1,6 +1,6 @@
 # App pessoal do dia a dia
 
-App de uso pessoal (uma única pessoa) que reúne num só lugar planejamento diário, calorias, academia e notas. É usado várias vezes por dia, muitas vezes no celular e com pressa: na academia, na cozinha, na rua.
+App de uso pessoal (uma única pessoa) que reúne num só lugar metas e tarefas do dia, calorias, treino e notas. É usado várias vezes por dia, muitas vezes no celular e com pressa: na academia, na cozinha, na rua.
 
 Converse e escreva os textos da interface em português do Brasil. Código, nomes de arquivos e commits em inglês.
 
@@ -20,7 +20,7 @@ Não fazer ainda: login, servidor, sincronização entre aparelhos, notificaçõ
 |---|---|---|
 | Metas | `planner` | Tarefas do dia, com horário opcional; concluir; passar para amanhã. Metas de curto, médio e longo prazo com diário de avanços; a tarefa concluída conta como avanço da meta dela; até 3 em foco aparecem em "Hoje" |
 | Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente; água numa garrafa que enche até a meta |
-| Academia | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício |
+| Treino | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício; registrar corrida e jiu-jitsu sem ficha |
 | Notas Fugazes | `notes` | Captura rápida com o texto em foco, título e tags opcionais; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |
 
 A tela "Hoje" mostra nível, XP e sequência, um resumo de cada módulo e um botão de captura rápida de nota.
@@ -36,7 +36,7 @@ Todo módulo, atual ou futuro, participa do mesmo sistema:
 - **Conquistas:** marcos por módulo e gerais (ex.: primeiro treino, 7 dias seguidos, 50 notas).
 
 Regras:
-- Premie o hábito, não o resultado. Em calorias, o XP vem de registrar, nunca de comer menos ou ficar abaixo da meta. Na academia, vem de registrar o treino, nunca de treinar todo dia ou aumentar a carga.
+- Premie o hábito, não o resultado. Em calorias, o XP vem de registrar, nunca de comer menos ou ficar abaixo da meta. No treino, vem de registrar o treino, nunca de treinar todo dia ou aumentar a carga.
 - Nunca tire XP como punição nem use mensagens de culpa.
 - Limite o XP diário por tipo de ação, para não valer a pena registrar coisas só para pontuar.
 - Desfazer ou excluir uma ação remove o XP que ela gerou.

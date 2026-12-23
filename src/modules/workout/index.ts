@@ -8,8 +8,8 @@ const logged = { type: 'actionCount', action: LOG_WORKOUT.id } as const
 
 export const workoutModule: AppModule = {
   id: 'workout',
-  name: 'Academia',
-  shortName: 'Academia',
+  name: 'Treino',
+  shortName: 'Treino',
   tone: 'workout',
   icon: WorkoutIcon,
   route: '/academia',
