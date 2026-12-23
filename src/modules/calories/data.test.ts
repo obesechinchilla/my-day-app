@@ -168,6 +168,8 @@ it('has a valid food list, close to the energy of its macros', () => {
   expect([...EVERYDAY].filter((name) => !FOODS.some((f) => f.name === name))).toEqual([])
   for (const { name, kcalPer100g, macrosPer100g: m } of FOODS) {
     expect(m.carbs + m.protein + m.fat, name).toBeLessThanOrEqual(101)
+    // Drinks with alcohol get energy from it. USDA counts less energy for the carbohydrates of corn.
+    if (/^(Vinho|Destilado)/.test(name) || name === 'Milho verde cozido') continue
     // Beer has alcohol and lime has citric acid, which counts as carbohydrate; TACO publishes these dishes with a lower energy than their macros.
     if (['Cerveja pilsen', 'Limão tahiti', 'Feijão tropeiro', 'Feijoada'].includes(name)) continue
     expect(Math.abs(4 * m.carbs + 4 * m.protein + 9 * m.fat - kcalPer100g), name).toBeLessThanOrEqual(Math.max(15, kcalPer100g * 0.15))
@@ -202,8 +204,13 @@ it('finds foods by everyday names', () => {
   expect(names('bife grelhado')).toContain('Patinho grelhado')
   expect(names('peixe')).toHaveLength(4)
   expect(names('aipim frito')).toEqual([])
+  expect(names('baguete de fermentação natural')).toEqual(['Baguete de fermentação natural'])
+  expect(names('pão de fermentação natural')).toEqual(['Pão de fermentação natural'])
+  expect(names('pão levain')).toEqual(['Pão de fermentação natural'])
+  expect(names('sourdough')).toHaveLength(2)
+  expect(names('pao')).toContain('Pão de fermentação natural')
   // Every listed name of a synonym exists.
-  for (const text of ['strogonoff', 'bife', 'macaxeira', 'jerimum', 'mexerica', 'bergamota', 'muçarela', 'pão de sal', 'cacetinho', 'coca-cola', 'espaguete']) expect(names(text)).not.toEqual([])
+  for (const text of ['strogonoff', 'bife', 'macaxeira', 'jerimum', 'mexerica', 'bergamota', 'muçarela', 'pão de sal', 'cacetinho', 'coca-cola', 'espaguete', 'massa madre', 'baguette', 'pão árabe', 'pão pita', 'pão de cachorro-quente', 'blueberry', 'hummus', 'champignon', 'manteiga de amendoim', 'cuscuz de sêmola']) expect(names(text)).not.toEqual([])
 })
 
 it('knows raw pasta, and keeps own foods in sight when cooking', () => {

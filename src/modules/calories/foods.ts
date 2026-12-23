@@ -282,17 +282,109 @@ const TACO: Row[] = [
   ['Yakisoba', 113, 18.3, 7.5, 2.6],
 ]
 
-/** Foods TACO has no values for. USDA FoodData Central, SR Legacy, public domain: 171265, 171269, 169737 and 173757. */
+/** Foods TACO has no values for. USDA FoodData Central, SR Legacy, public domain: 171265, 171269, 169737, 173757 and the number beside each other one. */
 const USDA: Row[] = [
   ['Grão-de-bico cozido', 164, 27.4, 8.9, 2.6],
   ['Leite desnatado', 34, 5, 3.4, 0.1],
   ['Leite integral', 61, 4.8, 3.2, 3.3],
   ['Macarrão cozido', 158, 30.9, 5.8, 0.9],
+  ['Alho-poró cozido', 31, 7.6, 0.8, 0.2], // 168426
+  ['Ameixa seca', 240, 63.9, 2.2, 0.4], // 168162
+  ['Amêndoa sem sal', 579, 21.6, 21.2, 49.9], // 170567
+  ['Amora', 43, 9.6, 1.4, 0.5], // 173946
+  ['Aspargo cozido', 22, 4.1, 2.4, 0.2], // 168390
+  ['Atum em água, escorrido', 116, 0, 25.5, 0.8], // 171986
+  ['Avelã', 628, 16.7, 15, 60.8], // 170581
+  ['Bacalhau fresco assado', 105, 0, 22.8, 0.9], // 171956
+  ['Bacon frito', 468, 1.7, 33.9, 35.1], // 168322
+  ['Bagel', 275, 53.4, 10.5, 1.6], // 175049
+  ['Baguete de fermentação natural', 272, 51.9, 10.8, 2.4], // 172675
+  ['Cereja', 63, 16, 1.1, 0.2], // 171719
+  ['Cevadinha cozida', 123, 28.2, 2.3, 0.4], // 170285
+  ['Chia', 486, 42.1, 16.5, 30.7], // 170554
+  ['Cogumelo shiitake cozido', 56, 14.4, 1.6, 0.2], // 168437
+  ['Cogumelo-paris cozido', 28, 5.3, 2.2, 0.5], // 169252
+  ['Cogumelo-paris cru', 22, 3.3, 3.1, 0.3], // 169251
+  ['Cranberry seco adoçado', 308, 82.8, 0.2, 1.1], // 171723
+  ['Cream cheese', 350, 5.5, 6.2, 34.4], // 173418
+  ['Creme azedo (sour cream)', 198, 4.6, 2.4, 19.4], // 171257
+  ['Creme de leite fresco', 340, 2.8, 2.8, 36.1], // 170859
+  ['Croissant de manteiga', 406, 45.8, 8.2, 21], // 174987
+  ['Cuscuz marroquino cozido', 112, 23.2, 3.8, 0.2], // 169700
+  ['Damasco seco', 241, 62.6, 3.4, 0.5], // 173941
+  ['Destilado 40% (vodca, gim, rum, uísque)', 231, 0, 0, 0], // 174815
+  ['Ervilha fresca cozida', 84, 15.6, 5.4, 0.2], // 170420
+  ['Espinafre cozido', 23, 3.8, 3, 0.3], // 168463
+  ['Falafel caseiro', 333, 31.8, 13.3, 17.8], // 172455
+  ['Figo', 74, 19.2, 0.8, 0.3], // 173021
+  ['Framboesa', 52, 11.9, 1.2, 0.7], // 167755
+  ['Granola caseira', 489, 53.9, 13.7, 24.3], // 171646
+  ['Homus caseiro', 177, 20.1, 4.9, 8.6], // 172454
+  ['Iogurte grego natural desnatado', 59, 3.6, 10.2, 0.4], // 170894
+  ['Iogurte grego natural integral', 97, 4, 9, 5], // 171304
+  ['Lagosta cozida', 89, 0, 19, 0.9], // 174209
+  ['Leite de amêndoas sem açúcar', 15, 1.3, 0.4, 1], // 174832
+  ['Macadâmia', 718, 13.8, 7.9, 75.8], // 170178
+  ['Macarrão fresco com ovos cozido', 130, 23.5, 5.3, 1.7], // 168901
+  ['Macarrão soba cozido', 99, 21.4, 5.1, 0.1], // 168907
+  ['Manteiga ghee', 900, 0, 0, 100], // 171314
+  ['Mexilhão cozido', 172, 7.4, 23.8, 4.5], // 174217
+  ['Milho verde cozido', 96, 21, 3.4, 1.5], // 169999
+  ['Mirtilo', 57, 14.5, 0.7, 0.3], // 171711
+  ['Molho barbecue', 172, 40.8, 0.8, 0.6], // 174523
+  ['Molho pesto', 418, 10.1, 9.8, 37.6], // 171579
+  ['Molho sriracha', 93, 19.2, 1.9, 0.9], // 171186
+  ['Molho teriyaki', 89, 15.6, 5.9, 0], // 171167
+  ['Mostarda', 60, 5.8, 3.7, 3.3], // 172234
+  ['Noz-pecã', 691, 13.9, 9.2, 72], // 170182
+  ['Ovo mexido', 149, 1.6, 10, 11], // 172187
+  ['Pão 100% integral', 252, 42.7, 12.4, 3.5], // 172688
+  ['Pão de centeio', 259, 48.3, 8.5, 3.3], // 172684
+  ['Pão de fermentação natural', 272, 51.9, 10.8, 2.4], // 172675
+  ['Pão de forma branco', 266, 49.4, 8.9, 3.3], // 174924
+  ['Pão de hambúrguer ou hot dog', 279, 50.1, 9.8, 3.9], // 172796
+  ['Pão italiano', 259, 48.1, 9.5, 2.7], // 174913
+  ['Pão multigrãos', 265, 43.3, 13.4, 4.2], // 168013
+  ['Pão naan', 291, 50.4, 9.6, 5.7], // 171845
+  ['Pão sírio', 275, 55.7, 9.1, 1.2], // 174915
+  ['Pasta de amêndoa sem sal', 614, 18.8, 21, 55.5], // 168588
+  ['Pasta de amendoim sem sal', 598, 22.3, 22.2, 51.4], // 172470
+  ['Peru moído cozido', 203, 0, 27.4, 10.4], // 171506
+  ['Pistache sem sal', 560, 27.2, 20.2, 45.3], // 170184
+  ['Pizza de pepperoni', 282, 32, 11.7, 11.9], // 173295
+  ['Pizza de queijo', 266, 33.3, 11.4, 9.7], // 173292
+  ['Polvo cozido', 164, 4.4, 29.8, 2.1], // 174249
+  ['Queijo brie', 334, 0.5, 20.8, 27.7], // 172177
+  ['Queijo camembert', 300, 0.5, 19.8, 24.3], // 172178
+  ['Queijo cottage', 98, 3.4, 11.1, 4.3], // 172179
+  ['Queijo de cabra cremoso', 264, 0, 18.5, 21.1], // 173435
+  ['Queijo feta', 265, 3.9, 14.2, 21.5], // 173420
+  ['Queijo gorgonzola (azul)', 353, 2.3, 21.4, 28.7], // 172175
+  ['Queijo gouda', 356, 2.2, 24.9, 27.4], // 171241
+  ['Queijo gruyère', 413, 0.4, 29.8, 32.3], // 171242
+  ['Queijo provolone', 351, 2.1, 25.6, 26.6], // 170850
+  ['Queijo suíço', 393, 1.4, 27, 31], // 171251
+  ['Quinoa cozida', 120, 21.3, 4.4, 1.9], // 168917
+  ['Romã', 83, 18.7, 1.7, 1.2], // 169134
+  ['Semente de abóbora sem casca', 559, 10.7, 30.2, 49], // 170556
+  ['Semente de girassol sem casca', 584, 20, 20.8, 51.5], // 170562
+  ['Sorvete de chocolate', 216, 28.2, 3.8, 11], // 168809
+  ['Sorvete de creme', 207, 23.6, 3.5, 11], // 167575
+  ['Tempeh', 192, 7.6, 20.3, 10.8], // 174272
+  ['Tilápia assada', 128, 0, 26.2, 2.7], // 175177
+  ['Tilápia crua', 96, 0, 20.1, 1.7], // 175176
+  ['Tortilha de milho', 218, 44.6, 5.7, 2.9], // 175036
+  ['Tortilha de trigo', 306, 49.4, 8.2, 8], // 175037
+  ['Truta assada', 168, 0, 23.8, 7.4], // 173718
+  ['Vagem cozida', 35, 7.9, 1.9, 0.3], // 169141
+  ['Vinho branco', 82, 2.6, 0.1, 0], // 174837
+  ['Vinho tinto', 85, 2.6, 0.1, 0], // 173190
+  ['Whey protein em pó', 352, 6.3, 78.1, 1.6], // 173180
 ]
 
 /** Suggested before the others. Names must be in the lists above. */
 export const EVERYDAY = new Set([
-  'Arroz branco cozido', 'Feijão-carioca cozido', 'Feijão-preto cozido', 'Macarrão cozido', 'Pão francês', 'Pão de forma integral',
+  'Arroz branco cozido', 'Feijão-carioca cozido', 'Feijão-preto cozido', 'Macarrão cozido', 'Pão francês', 'Pão de forma integral', 'Pão de fermentação natural',
   'Peito de frango grelhado', 'Peito de frango cozido', 'Sobrecoxa de frango sem pele assada', 'Carne moída (acém) cozida', 'Patinho grelhado',
   'Alcatra grelhada', 'Ovo cozido', 'Ovo frito', 'Leite integral', 'Leite desnatado', 'Iogurte natural', 'Queijo mussarela', 'Queijo minas frescal',
   'Banana-prata', 'Maçã Fuji', 'Mamão papaia', 'Laranja-pera', 'Batata cozida', 'Batata-doce cozida', 'Mandioca cozida', 'Tomate cru', 'Alface crespa',

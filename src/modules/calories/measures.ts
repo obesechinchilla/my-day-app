@@ -12,6 +12,9 @@ export interface Measure {
  */
 const MEASURES: Record<string, [label: string, grams: number][]> = {
   'Pão francês': [['1 unidade', 50]],
+  'Pão de fermentação natural': [['1 fatia grossa (5 × 6 cm)', 32], ['1 fatia grossa (10 × 6 cm)', 64], ['1 fatia grossa (15 × 6 cm)', 96]],
+  'Baguete de fermentação natural': [['1 fatia grossa (5 × 6 cm)', 32], ['1 fatia grossa (10 × 6 cm)', 64], ['1 fatia grossa (15 × 6 cm)', 96]],
+  'Pão de hambúrguer ou hot dog': [['1 pão de hambúrguer', 70]],
   'Pão de forma integral': [['1 fatia', 25]],
   'Pão de queijo assado': [['1 unidade média', 20], ['1 unidade pequena', 10]],
   'Arroz branco cozido': [['1 colher de sopa cheia', 25], ['1 colher de servir cheia', 45], ['1 escumadeira média cheia', 85]],
