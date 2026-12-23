@@ -97,6 +97,14 @@ it('offers first the meals usual at this time, then the other recent ones', asyn
   expect(await names(1, '00:30')).toEqual(['Leite'])
 })
 
+it('offers different meals to repeat before other versions of the same one', async () => {
+  for (const [name, kcal] of [['Leite', 120], ['Arroz', 300], ['arroz', 320], ['Arroz', 340]] as const) await addMeal(DAY, meal(name, kcal))
+  const found = (await mealsForNow(3, '12:00')).map((m) => [m.name, m.kcal])
+  expect(new Set(found.slice(0, 2).map(([name]) => String(name).toLowerCase()))).toEqual(new Set(['arroz', 'leite']))
+  expect(found).toHaveLength(3)
+  expect(String(found[2]![0]).toLowerCase()).toBe('arroz')
+})
+
 it('says the day in a sentence', () => {
   expect([DAY, '2026-12-20', '2026-12-14'].map((day) => onDay(day, DAY))).toEqual(['hoje', 'ontem', expect.stringMatching(/^em seg\., 14 de dez/)])
 })

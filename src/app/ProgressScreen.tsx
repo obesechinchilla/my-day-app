@@ -1,23 +1,44 @@
 import { achievementStatus, useProgress, type AchievementStatus } from '@/shared/gamification'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
-import { LockIcon, PageHeader, ProgressBar, TONES, TrophyIcon } from '@/shared/ui'
+import { PageHeader, ProgressBar, TONES, TrophyIcon } from '@/shared/ui'
 import { ALL_ACHIEVEMENTS, MODULES } from './modules'
 import { WeekDots } from './WeekDots'
 
-function AchievementItem({ item }: { item: AchievementStatus }) {
+/** Module an achievement belongs to; none for the ones of the whole app. */
+const moduleOf = (id: string) => MODULES.find((m) => id.startsWith(`${m.id}.`))
+
+function Badge({ item }: { item: AchievementStatus }) {
+  const module = moduleOf(item.id)
+  const Icon = module?.icon ?? TrophyIcon
   return (
-    <li className={`rounded-card flex items-center gap-3 p-3 ${item.unlocked ? 'bg-surface' : 'border-line border'}`}>
-      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${item.unlocked ? 'bg-hero text-hero-accent' : 'bg-line text-muted'}`}>
-        {item.unlocked ? <TrophyIcon size={22} /> : <LockIcon size={20} />}
+    <li className={`rounded-card flex min-w-0 flex-col items-center p-3 text-center ${module ? TONES[module.tone].soft : 'bg-hero text-hero-ink'}`}>
+      <span className={`mb-2 grid size-12 place-items-center rounded-full ${module ? `${TONES[module.tone].strong} text-on-strong` : 'bg-hero-accent text-hero'}`}>
+        <Icon size={26} />
+      </span>
+      <h3 className="w-full leading-tight font-bold break-words hyphens-auto">
+        {item.title}
+        <span className="sr-only"> (conquistada)</span>
+      </h3>
+      <p className="mt-1 w-full text-sm leading-snug break-words hyphens-auto">{item.description}</p>
+    </li>
+  )
+}
+
+function NextItem({ item }: { item: AchievementStatus }) {
+  const Icon = moduleOf(item.id)?.icon ?? TrophyIcon
+  return (
+    <li className="bg-surface rounded-card flex items-center gap-3 p-3">
+      <span className="bg-line text-muted grid size-11 shrink-0 place-items-center rounded-full">
+        <Icon size={22} />
       </span>
       <div className="min-w-0 flex-1">
         <h3 className="font-bold">
           {item.title}
-          <span className="sr-only">{item.unlocked ? ' (conquistada)' : ' (ainda não conquistada)'}</span>
+          <span className="sr-only"> (ainda não conquistada)</span>
         </h3>
         <p className="text-muted text-sm">{item.description}</p>
-        {!item.unlocked && item.target > 1 && (
+        {item.target > 1 && (
           <div className="mt-2 flex items-center gap-2">
             <ProgressBar value={item.value} max={item.target} label={item.title} valueText={`${item.value} de ${item.target}`} />
             <span className="text-muted shrink-0 text-xs font-semibold tabular-nums">
@@ -30,15 +51,59 @@ function AchievementItem({ item }: { item: AchievementStatus }) {
   )
 }
 
+/** Shown before "Ver as outras". */
+const NEXT = 3
+
+function Achievements({ items }: { items: AchievementStatus[] }) {
+  const unlocked = items.filter((a) => a.unlocked)
+  // Closest to being earned first.
+  const locked = items.filter((a) => !a.unlocked).sort((a, b) => b.value / b.target - a.value / a.target)
+  const list = 'grid gap-2 sm:grid-cols-2'
+  return (
+    <section aria-labelledby="achievements-title">
+      <h2 id="achievements-title" className="mb-2 flex items-baseline justify-between text-xl font-bold">
+        Conquistas
+        <span className="text-muted text-base font-semibold tabular-nums">
+          {unlocked.length} de {items.length}
+        </span>
+      </h2>
+      {unlocked.length > 0 && (
+        <ul aria-label="Conquistadas" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-2">
+          {unlocked.map((a) => (
+            <Badge key={a.id} item={a} />
+          ))}
+        </ul>
+      )}
+      {locked.length > 0 && (
+        <>
+          <h3 className="mt-5 mb-2 text-lg font-bold">Mais perto</h3>
+          <ul aria-label="Mais perto" className={list}>
+            {locked.slice(0, NEXT).map((a) => (
+              <NextItem key={a.id} item={a} />
+            ))}
+          </ul>
+        </>
+      )}
+      {locked.length > NEXT && (
+        <details className="mt-2">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4">Ver as outras {locked.length - NEXT}</summary>
+          <ul className={`mt-2 ${list}`}>
+            {locked.slice(NEXT).map((a) => (
+              <NextItem key={a.id} item={a} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
 export function ProgressScreen() {
   const today = useToday()
   const data = useProgress()
   if (!data) return <PageHeader title="Progresso" back="/" />
   const { progress } = data
   const achievements = achievementStatus(ALL_ACHIEVEMENTS, progress)
-  const unlocked = achievements.filter((a) => a.unlocked)
-  // Closest to being earned first.
-  const locked = achievements.filter((a) => !a.unlocked).sort((a, b) => b.value / b.target - a.value / a.target)
 
   return (
     <>
@@ -77,6 +142,8 @@ export function ProgressScreen() {
           </p>
         </section>
 
+        <Achievements items={achievements} />
+
         <section aria-labelledby="xp-title">
           <h2 id="xp-title" className="mb-2 text-xl font-bold">
             Como ganhar XP
@@ -95,20 +162,6 @@ export function ProgressScreen() {
                   </p>
                 ))}
               </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="achievements-title">
-          <h2 id="achievements-title" className="mb-2 flex items-baseline justify-between text-xl font-bold">
-            Conquistas
-            <span className="text-muted text-base font-semibold tabular-nums">
-              {unlocked.length} de {achievements.length}
-            </span>
-          </h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {[...unlocked, ...locked].map((a) => (
-              <AchievementItem key={a.id} item={a} />
             ))}
           </ul>
         </section>

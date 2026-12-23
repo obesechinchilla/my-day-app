@@ -7,6 +7,6 @@ import { GENERAL_ACHIEVEMENTS } from '@/shared/gamification'
 import type { AppModule } from '@/shared/module'
 
 /** To add a module: create its folder, add it here and declare its tables in shared/db. */
-export const MODULES: AppModule[] = [plannerModule, caloriesModule, workoutModule, notesModule, sleepModule]
+export const MODULES: AppModule[] = [plannerModule, caloriesModule, workoutModule, sleepModule, notesModule]
 
 export const ALL_ACHIEVEMENTS = [...GENERAL_ACHIEVEMENTS, ...MODULES.flatMap((m) => m.achievements)]

@@ -3,10 +3,21 @@ import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { TONES } from '@/shared/ui'
-import { describeActivity, latestActivity, typeOf } from './activities'
+import { describeActivity, latestActivity, thisWeek, typeOf } from './activities'
 import { countDone, countSets, listLatestSessions } from './data'
 
 export function TodaySummary() {
+  const today = useToday()
+  const week = useLiveQuery(() => thisWeek(today), today)
+  return (
+    <>
+      <LatestWorkout />
+      {week && <p className="text-workout-ink mt-2 text-sm font-semibold">{week}</p>}
+    </>
+  )
+}
+
+function LatestWorkout() {
   const today = useToday()
   const sessions = useLiveQuery(listLatestSessions)
   const activity = useLiveQuery(latestActivity)

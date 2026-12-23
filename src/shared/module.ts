@@ -20,6 +20,8 @@ export interface AppModule {
   Screen: ComponentType<{ path: string[] }>
   /** Content of this module's card on "Hoje". The app draws the card, title and link around it. */
   TodaySummary: ComponentType
+  /** Optional line above the cards of "Hoje", for something that belongs to an hour of the day. Draws nothing at other times. */
+  TodayPrompt?: ComponentType
   /** Width of the card on "Hoje": two "half" cards share a row on phones (about 165px each). */
   todaySize: 'full' | 'half'
   xpActions: XpAction[]

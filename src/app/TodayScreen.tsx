@@ -87,7 +87,17 @@ export function TodayScreen() {
         </Link>
       </header>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
-        <ProgressBlock />
+        <div className="grid gap-3">
+          <ProgressBlock />
+          {MODULES.map(
+            (m) =>
+              m.TodayPrompt && (
+                <ErrorBoundary key={m.id}>
+                  <m.TodayPrompt />
+                </ErrorBoundary>
+              ),
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           {MODULES.map((m) => (
             <ModuleCard key={m.id} module={m} />

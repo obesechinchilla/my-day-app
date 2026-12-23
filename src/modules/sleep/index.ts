@@ -2,6 +2,7 @@ import type { AppModule } from '@/shared/module'
 import { SleepIcon } from '@/shared/ui'
 import { LOG_NIGHT } from './actions'
 import { Screen } from './Screen'
+import { TodayPrompt } from './TodayPrompt'
 import { TodaySummary } from './TodaySummary'
 
 const logged = { type: 'actionCount', action: LOG_NIGHT.id } as const
@@ -15,6 +16,7 @@ export const sleepModule: AppModule = {
   route: '/sono',
   Screen,
   TodaySummary,
+  TodayPrompt,
   todaySize: 'full',
   xpActions: [LOG_NIGHT],
   achievements: [

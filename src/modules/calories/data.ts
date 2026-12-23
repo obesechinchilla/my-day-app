@@ -132,10 +132,19 @@ function isNear(a: string, b: string): boolean {
   return Math.min(apart, 24 * 60 - apart) <= NEAR_MINUTES
 }
 
-/** Meals to repeat: first the ones eaten around this time at least half of the times, then the other recent ones. */
+/** Meals to repeat: first the ones eaten around this time at least half of the times, then the other recent ones.
+ * Other versions of the same meal, with other calories, only fill the places left. */
 export async function mealsForNow(limit: number, now: string = nowTime()): Promise<Meal[]> {
   const all = (await distinctMeals()).map(({ meal, times }) => ({ meal, usual: times.filter((t) => isNear(t, now)).length * 2 >= times.length }))
-  return [...all.filter((m) => m.usual), ...all.filter((m) => !m.usual)].slice(0, limit).map(({ meal }) => meal)
+  const ordered = [...all.filter((m) => m.usual), ...all.filter((m) => !m.usual)].map(({ meal }) => meal)
+  const names = new Set<string>()
+  const versions: Meal[] = []
+  const first = ordered.filter((meal) => {
+    const name = normalize(meal.name)
+    if (names.has(name)) versions.push(meal)
+    return !names.has(name) && names.add(name)
+  })
+  return [...first, ...versions].slice(0, limit)
 }
 
 export interface Food {

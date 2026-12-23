@@ -75,6 +75,13 @@ export function weekText(sessions: Pick<WorkoutSession, 'day'>[], activities: Ac
   return `${plural(count, 'treino', 'treinos')} nesta semana${km > 0 ? `, ${formatNumber(km)} km de corrida` : ''}`
 }
 
+/** The text of `weekText` with what is saved. */
+export async function thisWeek(today: Day): Promise<string> {
+  const from = weekStart(today)
+  const sessions = await db.workoutSessions.where('day').aboveOrEqual(from).toArray()
+  return weekText(sessions.filter((s) => s.finishedAt !== null), await db.activities.where('day').aboveOrEqual(from).toArray(), today)
+}
+
 export type ActivityFields = Pick<Activity, 'day' | 'minutes' | 'km' | 'notes'>
 
 function clean(kind: ActivityKind, { day, minutes, km, notes }: ActivityFields): ActivityFields {

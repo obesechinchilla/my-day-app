@@ -1,12 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { computeProgress, listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
 import { addNight, average, deleteNight, lastDays, listNights, minutesAsleep, updateNight } from './data'
 import { Screen } from './Screen'
 import { SleepChart } from './SleepChart'
+import { TodayPrompt } from './TodayPrompt'
 import { TodaySummary } from './TodaySummary'
 
 const DAY = today()
@@ -71,6 +72,29 @@ it('registers from Hoje, starting from the times of the last night', async () =>
   await user.click(await button('Salvar'))
   expect(await screen.findByText('Esta noite')).toBeVisible()
   expect((await listNights())[0]).toMatchObject(night(DAY, '22:30', '06:15'))
+})
+
+it('asks about the night only in the morning, and only who has been registering', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const at = (hour: number) => vi.setSystemTime(new Date(2026, 11, 23, hour))
+  const shows = async () => {
+    const { unmount } = render(<><TodayPrompt /><p>pronto</p></>)
+    await screen.findByText('pronto')
+    await new Promise((r) => setTimeout(r, 50))
+    const found = screen.queryByRole('button', { name: 'Como foi a noite?' }) !== null
+    unmount()
+    return found
+  }
+  at(9)
+  expect(await shows()).toBe(false)
+  await addNight(night('2026-12-21'))
+  expect(await shows()).toBe(true)
+  at(15)
+  expect(await shows()).toBe(false)
+  at(9)
+  await addNight(night('2026-12-23'))
+  expect(await shows()).toBe(false)
+  vi.useRealTimers()
 })
 
 it('explains a repeated day, edits, and undoes a deletion', async () => {
