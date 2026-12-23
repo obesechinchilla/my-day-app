@@ -121,6 +121,14 @@ it('summarises today', async () => {
   expect(await screen.findByText('de 1.000 kcal')).toBeVisible()
 })
 
+it('registers a meal from the summary', async () => {
+  render(<TodaySummary />)
+  await user.click(await button('Registrar refeição'))
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '350{Enter}')
+  expect(await screen.findByText('350')).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('calculates a meal by weight and remembers the food', async () => {
   render(<Page />)
   await user.click(await button('Registrar refeição'))
