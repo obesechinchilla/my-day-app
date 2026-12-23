@@ -16,7 +16,7 @@ export const caloriesModule: AppModule = {
   route: '/calorias',
   Screen,
   TodaySummary,
-  todaySize: 'half',
+  todaySize: 'full',
   xpActions: [LOG_MEAL, LOG_WATER, CREATE_RECIPE, PREPARE_BATCH],
   achievements: [
     { id: 'calories.first', title: 'Primeira refeição', description: 'Registre uma refeição', metric: logged, target: 1 },

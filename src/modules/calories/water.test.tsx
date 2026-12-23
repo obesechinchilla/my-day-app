@@ -80,7 +80,7 @@ it('repeats the last amount from the Today card', async () => {
   await addWater(DAY, 500)
   render(<TodaySummary />)
   await user.click(await button('Registrar 500 ml de água'))
-  expect(await screen.findByText(line('Água: 1 L'))).toBeVisible()
+  expect(await screen.findByText(line('Água 1 L'))).toBeVisible()
 })
 
 it('sets, shows, changes and removes the goal', async () => {
@@ -91,7 +91,7 @@ it('sets, shows, changes and removes the goal', async () => {
   expect(screen.getByRole('alert')).toBeVisible()
   await user.clear(screen.getByLabelText('Meta (ml)'))
   await user.keyboard('2.500{Enter}')
-  expect(await screen.findByText(line('Água: 500 ml de 2,5 L'))).toBeVisible()
+  expect(await screen.findByText(line('Água 500 ml de 2,5 L'))).toBeVisible()
   expect(screen.getAllByRole('progressbar', { name: 'Água do dia' })).toHaveLength(2)
 
   await user.click(await button('Editar meta de água'))
@@ -104,4 +104,20 @@ it('sets, shows, changes and removes the goal', async () => {
 it('takes "2" for the goal as litres typed by mistake', () => {
   expect(parseWaterGoal('2')).toBeNull()
   expect(parseWaterGoal('2.000')).toBe(2000)
+})
+
+it('fills the bottle up to the goal, and never past it', async () => {
+  await setWaterGoal(1000)
+  await addWater(DAY, 500)
+  render(<TodaySummary />)
+  const bottle = await screen.findByRole('progressbar', { name: 'Água do dia' })
+  expect(bottle).toHaveAttribute('aria-valuenow', '500')
+  // Nothing is poured for what was there before.
+  expect(bottle.querySelector('circle')).toBeNull()
+  await user.click(await button('Registrar 500 ml de água'))
+  await waitFor(() => expect(bottle).toHaveAttribute('aria-valuenow', '1000'))
+  expect(bottle.querySelector('circle')).not.toBeNull()
+  await user.click(await button('Registrar 500 ml de água'))
+  await waitFor(() => expect(bottle).toHaveAttribute('aria-valuetext', '1,5 L de 1 L'))
+  expect(bottle).toHaveAttribute('aria-valuenow', '1000')
 })

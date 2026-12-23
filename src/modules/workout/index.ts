@@ -15,7 +15,7 @@ export const workoutModule: AppModule = {
   route: '/academia',
   Screen,
   TodaySummary,
-  todaySize: 'half',
+  todaySize: 'full',
   xpActions: [LOG_WORKOUT],
   achievements: [
     { id: 'workout.first', title: 'Primeiro treino', description: 'Registre um treino', metric: logged, target: 1 },

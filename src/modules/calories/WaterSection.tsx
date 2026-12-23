@@ -3,10 +3,11 @@ import type { WaterEntry } from '@/shared/db'
 import type { Day } from '@/shared/lib/dates'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { Button, IconButton, PencilIcon, ProgressBar, showToast, TONES, TrashIcon, WaterIcon } from '@/shared/ui'
+import { Button, IconButton, PencilIcon, showToast, TrashIcon, WaterIcon } from '@/shared/ui'
 import { GoalSheet } from './GoalSheet'
 import { registerWater } from './registerWater'
 import { deleteWater, formatWater, getWaterGoal, listWater, MAX_WATER_GOAL_ML, MIN_WATER_GOAL_ML, parseWaterGoal, setWaterGoal, totalWater, WATER_PORTIONS } from './water'
+import { WaterBottle } from './WaterBottle'
 import { WaterSheet } from './WaterSheet'
 
 export function WaterSection({ day }: { day: Day }) {
@@ -37,31 +38,27 @@ export function WaterSection({ day }: { day: Day }) {
           {goal && <IconButton label="Editar meta de água" icon={PencilIcon} className="-mr-2" onClick={() => setEditingGoal(true)} />}
         </div>
       </div>
-      {goal && (
-        <div className="mb-4">
-          <ProgressBar
-            value={total}
-            max={goal}
-            label="Água do dia"
-            valueText={`${formatWater(total)} de ${formatWater(goal)}`}
-            fill={TONES.planner.strong}
-          />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {entries && goal !== undefined ? (
+          <WaterBottle key={day} total={total} goal={goal} className="h-42 w-24 shrink-0" />
+        ) : (
+          <div aria-hidden="true" className="h-42 w-24 shrink-0" />
+        )}
+        <div className="grid min-w-0 grow basis-28 gap-2">
+          {WATER_PORTIONS.map((ml) => (
+            <button
+              key={ml}
+              type="button"
+              aria-label={`Registrar ${formatWater(ml)} de água`}
+              className="bg-canvas min-h-12 rounded-2xl font-semibold tabular-nums transition-transform active:scale-[0.98]"
+              onClick={() => registerWater(day, ml)}
+            >
+              +{formatWater(ml)}
+            </button>
+          ))}
         </div>
-      )}
-      <div className="grid grid-cols-3 gap-2">
-        {WATER_PORTIONS.map((ml) => (
-          <button
-            key={ml}
-            type="button"
-            aria-label={`Registrar ${formatWater(ml)} de água`}
-            className="bg-canvas min-h-12 rounded-2xl font-semibold tabular-nums transition-transform active:scale-[0.98]"
-            onClick={() => registerWater(day, ml)}
-          >
-            +{formatWater(ml)}
-          </button>
-        ))}
       </div>
-      <Button variant="secondary" className="mt-2 w-full" onClick={() => setAsking(day)}>
+      <Button variant="secondary" className="mt-3 w-full" onClick={() => setAsking(day)}>
         Outra quantidade
       </Button>
       {goal === null && (
