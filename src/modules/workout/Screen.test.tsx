@@ -123,7 +123,8 @@ it('refuses to unmark the only done set of a finished workout', async () => {
   expect(await screen.findByText(/^O treino precisa de uma série feita/)).toBeInTheDocument()
   expect(done).toHaveAttribute('aria-pressed', 'true')
   await user.click(screen.getByRole('button', { name: 'Remover última série de Supino' }))
-  expect(await screen.findByText(/^O treino precisa de uma série feita/)).toBeInTheDocument()
+  // The same message again takes the place of the first, so it is looked up on each try.
+  await waitFor(() => expect(screen.getByText(/^O treino precisa de uma série feita/)).toBeInTheDocument())
   expect((await listSessions())[0]!.exercises[0]!.sets).toHaveLength(2)
   expect(await listEvents()).toHaveLength(1)
 })
