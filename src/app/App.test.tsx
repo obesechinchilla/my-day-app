@@ -34,6 +34,18 @@ describe('navigation', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
     }
   })
+  it('closes "Mais" when going back, and tells where the open module is', async () => {
+    window.location.hash = '/sono'
+    render(<App />)
+    const more = screen.getByRole('button', { name: 'Mais' })
+    await waitFor(() => expect(more).toHaveAttribute('aria-current', 'true'))
+    await userEvent.click(more)
+    expect(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Sono' })).toHaveAttribute('aria-current', 'page')
+    act(() => navigate('/planejamento'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // The opener stays, or the screen gets the focus: never the page.
+    expect(document.activeElement).not.toBe(document.body)
+  })
   it('shows a way back from an unknown address', async () => {
     window.location.hash = '/nada'
     render(<App />)

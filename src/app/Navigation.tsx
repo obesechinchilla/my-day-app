@@ -21,7 +21,9 @@ function Item({ icon: Icon, label, active, pill }: { icon: ComponentType<IconPro
 
 export function Navigation({ modules }: { modules: AppModule[] }) {
   const path = usePath()
-  const [moreOpen, setMoreOpen] = useState(false)
+  /** Screen on which "Mais" was opened. Going back closes it. */
+  const [moreOn, setMoreOn] = useState<string | null>(null)
+  if (moreOn !== null && moreOn !== path) setMoreOn(null)
   const overflow = modules.length > MAX_MODULES
   const hidden = overflow ? modules.slice(MAX_MODULES - 1) : []
   const isActive = (route: string) => (route === '/' ? path === '/' : matchRoute(path, route) !== null)
@@ -47,20 +49,21 @@ export function Navigation({ modules }: { modules: AppModule[] }) {
         ))}
         {overflow && (
           <li className="flex-1 md:hidden">
-            <button type="button" aria-haspopup="dialog" onClick={() => setMoreOpen(true)} className={ITEM}>
+            <button type="button" aria-haspopup="dialog" aria-current={hiddenActive ? 'true' : undefined} onClick={() => setMoreOn(path)} className={ITEM}>
               <Item icon={MoreIcon} label="Mais" active={hiddenActive} pill="bg-ink text-canvas" />
             </button>
           </li>
         )}
       </ul>
-      {moreOpen && (
-        <Sheet title="Mais módulos" onClose={() => setMoreOpen(false)}>
+      {moreOn === path && (
+        <Sheet title="Mais módulos" onClose={() => setMoreOn(null)}>
           <ul className="grid gap-2">
             {hidden.map((m) => (
               <li key={m.id}>
                 <Link
                   to={m.route}
-                  onClick={() => setMoreOpen(false)}
+                  aria-current={isActive(m.route) ? 'page' : undefined}
+                  onClick={() => setMoreOn(null)}
                   className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 font-semibold ${TONES[m.tone].soft} ${TONES[m.tone].ink}`}
                 >
                   <m.icon />

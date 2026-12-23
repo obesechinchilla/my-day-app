@@ -26,6 +26,7 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`workout.activity.${activity?.id ?? kind}`, saved)
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const busy = useRef(false)
+  const firstField = useRef<HTMLInputElement>(null)
   const last = useLiveQuery(() => lastMeasured(kind), kind)
   const canRepeat = !activity && last && !draft.minutes && !draft.km
   const day = draft.day ?? today()
@@ -78,6 +79,7 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
           {type.hasDistance && (
             <TextField
+              ref={firstField}
               label="Distância (km)"
               inputMode="decimal"
               data-autofocus={!activity || undefined}
@@ -87,6 +89,7 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
             />
           )}
           <TextField
+            ref={type.hasDistance ? undefined : firstField}
             label="Duração (min)"
             inputMode="numeric"
             data-autofocus={(!activity && !type.hasDistance) || undefined}
@@ -99,7 +102,11 @@ export function ActivitySheet({ kind, activity, onClose }: { kind: ActivityKind;
           <button
             type="button"
             className="bg-surface min-h-11 justify-self-start rounded-full px-4 text-left text-sm font-semibold"
-            onClick={() => change({ minutes: toText(last.minutes), km: toText(last.km) })}
+            onClick={() => {
+              change({ minutes: toText(last.minutes), km: toText(last.km) })
+              // This button goes away.
+              firstField.current?.focus()
+            }}
           >
             Igual ao último: {describeActivity(last)}
           </button>

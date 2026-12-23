@@ -4,6 +4,7 @@ import { EVERYDAY, FOODS } from './foods'
 import { withSynonyms } from './foodSynonyms'
 
 const isRaw = (name: string) => /\bcrua?\)?$/.test(name)
+const isPanOnly = ({ food, name }: { food: Food; name: string }) => !!food.onlyCooked && isRaw(name)
 
 /** Words that only join others, left out unless still being typed. */
 const JOINING = new Set(['a', 'o', 'e', 'de', 'da', 'do', 'das', 'dos', 'com', 'em', 'na', 'no', 'ao'])
@@ -52,6 +53,8 @@ export function findFoods(text: string, own: Food[], limit: number, preferRaw = 
   const found = [...mine, ...matching(FOODS).filter(({ name }) => !names.has(name))]
   // The sort keeps the order of equals, so the user's own still come first among the raw and among the others.
   if (preferRaw) found.sort((a, b) => Number(isRaw(b.name)) - Number(isRaw(a.name)))
+  // The raw rice of a recipe is not what is on the plate.
+  else found.sort((a, b) => Number(isPanOnly(a)) - Number(isPanOnly(b)))
   const shown = found.slice(0, limit)
   const [first] = mine
   // Many raw ones must not push out what the person has eaten.

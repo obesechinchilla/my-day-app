@@ -10,6 +10,7 @@ import {
   blankRecipe, deleteRecipe, draftPortion, eatFromBatch, eatFromRecipe, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, repeatMeal, saveRecipe, searchRecipes, toRecipeDraft,
 } from './recipes'
 import { Screen } from './Screen'
+import { findFoods } from './findFoods'
 import { addRecipesToShopping, addShoppingItem, addToShopping, clearChecked, deleteShoppingItem, formatGrams, listShopping, setChecked } from './shopping'
 
 const rice: RecipeIngredient = { id: 'i1', name: 'Arroz branco cru', grams: 200, kcalPer100g: 358, macrosPer100g: { carbs: 78.8, protein: 7.2, fat: 0.3 } }
@@ -357,4 +358,11 @@ it('offers again an ingredient only used in a recipe, after the foods eaten', as
   await recipe()
   await addMeal(DAY, { name: 'Arroz branco cru', kcal: 0, time: '', weight: { grams: 100, kcalPer100g: 360, macrosPer100g: null } })
   expect(await recentFoods(10)).toMatchObject([{ name: 'Arroz branco cru', kcalPer100g: 360 }, { name: 'Peito de frango cru', kcalPer100g: 119 }])
+})
+
+it('suggests the cooked food for a meal even after its raw one went into a recipe', async () => {
+  await recipe()
+  const names = async (preferRaw: boolean) => findFoods('arroz', await recentFoods(50), 5, preferRaw).map((f) => f.name)
+  expect((await names(false))[0]).toBe('Arroz branco cozido')
+  expect((await names(true))[0]).toBe('Arroz branco cru')
 })

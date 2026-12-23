@@ -1,20 +1,22 @@
 import { useState } from 'react'
-import { addDays, nowTime } from '@/shared/lib/dates'
+import { addDays } from '@/shared/lib/dates'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
-import { useToday } from '@/shared/lib/useToday'
+import { useHour, useToday } from '@/shared/lib/useToday'
 import { ChevronRightIcon, SleepIcon } from '@/shared/ui'
 import { listNights } from './data'
 import { NightSheet } from './NightSheet'
 
-const UNTIL = '14:00'
+/** Hours of the morning. Before that, many are still awake. */
+const [FROM, UNTIL] = [4, 14]
 
 /** In the morning, for who has been registering: the night just slept, before anything else. */
 export function TodayPrompt() {
   const today = useToday()
+  const hour = useHour()
   const nights = useLiveQuery(listNights)
   const [adding, setAdding] = useState(false)
   const last = nights?.[0]
-  const isDue = last && last.day < today && last.day >= addDays(today, -7) && nowTime() < UNTIL
+  const isDue = last && last.day < today && last.day >= addDays(today, -7) && hour >= FROM && hour < UNTIL
   if (!isDue && !adding) return null
   return (
     <>

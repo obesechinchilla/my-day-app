@@ -76,8 +76,8 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
     if (saving.current) return
     saving.current = true
     try {
-      const eaten = await repeatMeal(chosen, day)
-      onClose()
+      const eaten = await repeatMeal(chosen, day, draft.time)
+      finish()
       showMealSaved(day, eaten)
     } finally {
       saving.current = false

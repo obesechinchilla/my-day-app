@@ -151,6 +151,8 @@ export interface Food {
   name: string
   kcalPer100g: number
   macrosPer100g: Macros | null
+  /** An ingredient of a recipe, never eaten by itself. */
+  onlyCooked?: boolean
 }
 
 /** Foods already calculated by weight, latest first, with the last calories used for each name. Then the ones only used in recipes. */
@@ -165,7 +167,7 @@ export async function recentFoods(limit: number): Promise<Food[]> {
   for (const { ingredients } of recipes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
     for (const { name, kcalPer100g, macrosPer100g } of ingredients) {
       const key = normalize(name)
-      if (key && !foods.has(key)) foods.set(key, { name, kcalPer100g, macrosPer100g })
+      if (key && !foods.has(key)) foods.set(key, { name, kcalPer100g, macrosPer100g, onlyCooked: true })
     }
   }
   return [...foods.values()].slice(0, limit)

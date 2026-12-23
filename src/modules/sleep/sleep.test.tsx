@@ -95,8 +95,10 @@ it('asks about the night only in the morning, and only who has been registering'
   expect(await shows()).toBe(false)
   await addNight(night('2026-12-21'))
   expect(await shows()).toBe(true)
-  at(15)
-  expect(await shows()).toBe(false)
+  for (const hour of [0, 15]) {
+    at(hour)
+    expect(await shows()).toBe(false)
+  }
   at(9)
   await addNight(night('2026-12-23'))
   expect(await shows()).toBe(false)

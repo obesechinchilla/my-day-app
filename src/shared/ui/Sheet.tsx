@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react
 import { IconButton } from './Button'
 import { FAILED_SAVE, failedInSheet } from './failedSave'
 import { CloseIcon } from './icons'
+import { keepFocus } from './keepFocus'
 
 /**
  * Keeps the dialog over the part of the screen that is really visible. The iPhone keyboard covers
@@ -72,6 +73,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       dialog.removeEventListener('cancel', cancel)
       dialog.close()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+      keepFocus()
     }
   }, [])
 

@@ -8,6 +8,7 @@ import {
   CheckIcon,
   EmptyState,
   IconButton,
+  keepFocus,
   LockIcon,
   PageHeader,
   PencilIcon,
@@ -263,6 +264,7 @@ function NoteActions({ note, lockKey, saveRest }: { note: Note; lockKey?: LockKe
     await saveRest()
     await lockNote(note.id, key)
     if (stayed()) lockStore.set(key)
+    keepFocus()
     setLocking(undefined)
     showToast('Nota travada')
   }
@@ -270,6 +272,7 @@ function NoteActions({ note, lockKey, saveRest }: { note: Note; lockKey?: LockKe
   async function unlock(key: LockKey) {
     await saveRest()
     await unlockNote(note.id, key)
+    keepFocus()
   }
 
   async function askToLock() {

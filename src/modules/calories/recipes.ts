@@ -217,11 +217,11 @@ async function openBatch(id: string): Promise<OpenBatch | null> {
 }
 
 /** Registers one portion as a meal. Null when the batch has none left, e.g. after a double tap. */
-export function eatFromBatch(batchId: string, day: Day): Promise<Eaten | null> {
+export function eatFromBatch(batchId: string, day: Day, time = ''): Promise<Eaten | null> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
     const batch = await openBatch(batchId)
     if (!batch) return null
-    const mealId = await addMeal(day, { name: batch.name, kcal: 0, weight: batch.portion, time: '', batchId })
+    const mealId = await addMeal(day, { name: batch.name, kcal: 0, weight: batch.portion, time, batchId })
     return { mealId, name: batch.name, kcal: kcalByWeight(batch.portion), left: batch.left - 1 }
   })
 }
@@ -237,17 +237,17 @@ export function eatFromRecipe(recipe: Recipe, day: Day): Promise<Eaten> {
   })
 }
 
-/** Registers the same meal again on `day`, at the current time. One that was prepared takes a portion of the same recipe while there are any, from its batch or a newer one. */
-export function repeatMeal(meal: Meal, day: Day): Promise<Eaten> {
+/** Registers the same meal again on `day`, at the current time without a `time`. One that was prepared takes a portion of the same recipe while there are any, from its batch or a newer one. */
+export function repeatMeal(meal: Meal, day: Day, time = ''): Promise<Eaten> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
     const batch = meal.batchId ? await openBatch(meal.batchId) : null
     if (meal.batchId && !batch) {
       const recipeId = (await db.batches.get(meal.batchId))?.recipeId
       const newer = (await openBatches()).find((b) => b.recipeId === recipeId)
-      const eaten = newer && (await eatFromBatch(newer.id, day))
+      const eaten = newer && (await eatFromBatch(newer.id, day, time))
       if (eaten) return eaten
     }
-    const mealId = await addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time: '', batchId: batch?.id })
+    const mealId = await addMeal(day, { name: meal.name, kcal: meal.kcal, weight: meal.weight, time, batchId: batch?.id })
     return { mealId, name: meal.name, kcal: meal.kcal, left: batch && batch.left - 1 }
   })
 }
