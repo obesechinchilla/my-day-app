@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { Goal } from '@/shared/db'
 import { today, type Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
-import { ClockIcon, IconButton, PlusIcon, RepeatIcon, showToast, TextField } from '@/shared/ui'
+import { ClockIcon, IconButton, PlusIcon, RepeatIcon, showFailedSave, showToast, TextField } from '@/shared/ui'
 import { addRepeat, addTask } from './data'
 import { GoalSelect } from './GoalSelect'
 import { firstDay, startText } from './repeats'
@@ -17,7 +17,8 @@ interface Draft {
 }
 const EMPTY: Draft = { title: '', time: '' }
 
-export function AddTask({ day, goals }: { day: Day; goals: Goal[] }) {
+/** With `onAdded`, it is in a panel, closed by it after saving. */
+export function AddTask({ day, goals, onAdded }: { day: Day; goals: Goal[]; onAdded?: () => void }) {
   const [draft, setDraft, clearDraft] = useDraft<Draft>('planner.new', EMPTY)
   const [showTime, setShowTime] = useState(draft.time !== '')
   const weekdays = draft.weekdays ?? []
@@ -45,11 +46,12 @@ export function AddTask({ day, goals }: { day: Day; goals: Goal[] }) {
         // In a long list the new row is out of sight.
         showToast('Tarefa adicionada')
       }
+      onAdded?.()
     } catch {
       setDraft(draft)
       setShowTime(draft.time !== '')
       setShowRepeat(weekdays.length > 0)
-      showToast('Não foi possível salvar a tarefa. Tente de novo.')
+      showFailedSave()
     }
   }
 
@@ -74,12 +76,13 @@ export function AddTask({ day, goals }: { day: Day; goals: Goal[] }) {
   }
 
   return (
-    <form onSubmit={submit} className="mb-4">
+    <form onSubmit={submit} className={onAdded ? 'mb-2' : 'mb-4'}>
       <div className="flex items-center gap-1">
         <TextField
           ref={titleRef}
           label="Nova tarefa"
           hideLabel
+          data-autofocus={onAdded ? true : undefined}
           placeholder="Nova tarefa"
           enterKeyHint="done"
           className="flex-1"

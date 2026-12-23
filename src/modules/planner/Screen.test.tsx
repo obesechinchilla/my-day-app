@@ -245,3 +245,14 @@ it('moves only one task with a double tap', async () => {
   await new Promise((r) => setTimeout(r, 50))
   expect(await listTasks(today())).toHaveLength(1)
 })
+
+it('adds a task for today from the summary', async () => {
+  const user = userEvent.setup()
+  render(<TodaySummary />)
+  await user.click(await screen.findByRole('button', { name: 'Adicionar tarefa para hoje' }))
+  expect(screen.getByLabelText('Nova tarefa')).toHaveFocus()
+  await user.keyboard('Comprar pão{Enter}')
+  expect(await screen.findByRole('checkbox', { name: 'Concluir Comprar pão' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await listTasks(today())).toHaveLength(1)
+})
