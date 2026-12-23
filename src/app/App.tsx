@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, matchRoute, usePath } from '@/shared/lib/router'
-import { EmptyState, PageHeader, PencilIcon, Sheet } from '@/shared/ui'
+import { EmptyState, ModuleMark, PageHeader, PencilIcon, Sheet } from '@/shared/ui'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
 import { Navigation } from './Navigation'
@@ -18,7 +18,7 @@ function resolve(path: string) {
   if (path === '/ajustes') return { title: 'Ajustes', screen: <SettingsScreen /> }
   for (const m of MODULES) {
     const rest = matchRoute(path, m.route)
-    if (rest) return { title: m.name, screen: <m.Screen path={rest} /> }
+    if (rest) return { title: m.name, screen: <ModuleMark value={m}><m.Screen path={rest} /></ModuleMark> }
   }
   return {
     title: 'Página não encontrada',
