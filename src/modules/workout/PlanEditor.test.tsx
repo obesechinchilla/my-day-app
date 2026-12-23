@@ -6,7 +6,7 @@ import { blankExercise, chooseExercise, listKnownExercises, listPlans, savePlan 
 import { PlanEditor } from './PlanEditor'
 import { ToastHost } from '@/shared/ui'
 
-const set = (reps: number | null, load: number | null, done = true): SessionSet => ({ reps, load, done })
+const set = (reps: number | null, load: number | null, done = true): SessionSet => ({ reps, load, rir: null, done })
 
 const addPast = (day: string, exerciseId: string, name: string, sets: SessionSet[], finished = true) =>
   db.workoutSessions.add({
@@ -16,7 +16,7 @@ const addPast = (day: string, exerciseId: string, name: string, sets: SessionSet
     day,
     startedAt: `${day}T10:00:00.000Z`,
     finishedAt: finished ? `${day}T11:00:00.000Z` : null,
-    exercises: [{ exerciseId, name, sets }],
+    exercises: [{ exerciseId, name, restSeconds: null, sets }],
   })
 
 const list = () => screen.queryByRole('list', { name: 'Exercícios parecidos' })

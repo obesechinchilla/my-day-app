@@ -51,7 +51,7 @@ it('creates a plan, starts it, marks a set, finishes and undoes', async () => {
   await user.click(screen.getByRole('button', { name: 'Concluir treino' }))
 
   expect(await screen.findByRole('heading', { name: 'Treinos recentes' })).toBeInTheDocument()
-  expect((await listSessions())[0]!.exercises[0]!.sets[0]).toEqual({ reps: 10, load: 37.5, done: true })
+  expect((await listSessions())[0]!.exercises[0]!.sets[0]).toEqual({ reps: 10, load: 37.5, rir: null, done: true })
   expect(await listEvents()).toHaveLength(1)
 
   await user.click(screen.getByRole('button', { name: 'Desfazer' }))

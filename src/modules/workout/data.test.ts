@@ -14,6 +14,7 @@ import {
   listSessions,
   parseLoad,
   parseReps,
+  parseRir,
   previousSets,
   removeLastSet,
   reopenWorkout,
@@ -24,7 +25,7 @@ import {
   type PlanDraft,
 } from './data'
 
-const set = (reps: number | null, load: number | null, done = true): SessionSet => ({ reps, load, done })
+const set = (reps: number | null, load: number | null, done = true): SessionSet => ({ reps, load, rir: null, done })
 const bench = { id: 'bench', name: 'Supino', sets: '3', reps: '10', load: '40,5' }
 const draft = (over: Partial<PlanDraft> = {}): PlanDraft => ({ id: 'A', name: ' Treino A ', exercises: [bench], ...over })
 
@@ -37,7 +38,7 @@ const addPast = (id: string, day: string, sets: SessionSet[], over: Partial<Work
     day,
     startedAt: `${day}T10:00:00.000Z`,
     finishedAt: `${day}T11:00:00.000Z`,
-    exercises: [{ exerciseId: 'bench', name: 'Supino', sets }],
+    exercises: [{ exerciseId: 'bench', name: 'Supino', restSeconds: null, sets }],
     ...over,
   })
 
@@ -217,7 +218,7 @@ it('says each load once when describing sets', () => {
 
 it('finds the last time of the same exercise in another plan, by its name', async () => {
   const other = (id: string, day: string, name: string, sets: SessionSet[]) =>
-    addPast(id, day, [], { planId: 'B', exercises: [{ exerciseId: 'other', name, sets }] })
+    addPast(id, day, [], { planId: 'B', exercises: [{ exerciseId: 'other', name, restSeconds: null, sets }] })
   await addPast('old', '2026-01-01', [set(10, 40)])
   await other('renamed-later', '2026-01-02', 'Remo', [set(10, 45)])
   await other('newer', '2026-01-03', ' SUPÍNO ', [set(10, 50)])
@@ -228,8 +229,8 @@ it('finds the last time of the same exercise in another plan, by its name', asyn
   // Both in the same workout: the id wins over the name.
   await addPast('both', '2026-01-04', [], {
     exercises: [
-      { exerciseId: 'other', name: 'Supino', sets: [set(5, 5)] },
-      { exerciseId: 'bench', name: 'Supino', sets: [set(6, 6)] },
+      { exerciseId: 'other', name: 'Supino', restSeconds: null, sets: [set(5, 5)] },
+      { exerciseId: 'bench', name: 'Supino', restSeconds: null, sets: [set(6, 6)] },
     ],
   })
   expect((await previousSets([ref('bench', 'Supino')])).get('bench')).toEqual([set(6, 6)])
@@ -247,7 +248,7 @@ it('reads only the latest of many workouts, and still finds an old one', async (
     day: '2020-01-01',
     startedAt: instant(n),
     finishedAt: instant(n),
-    exercises: [{ exerciseId: n === 0 ? 'rare' : 'bench', name: n === 0 ? 'Remo' : 'Supino', sets: [set(10, n)] }],
+    exercises: [{ exerciseId: n === 0 ? 'rare' : 'bench', name: n === 0 ? 'Remo' : 'Supino', restSeconds: null, sets: [set(10, n)] }],
   }))
   await db.workoutSessions.bulkAdd(many)
   let read = 0
@@ -321,5 +322,26 @@ it('repeats an exercise done without load, and counts a set added to a finished 
   await finishWorkout(session.id)
   await addSet(session.id, 'bar')
   expect(countDone((await getSession(session.id))!)).toBe(2)
-  expect((await startWorkout('B'))!.session.exercises[0]!.sets).toEqual([{ reps: 8, load: null, done: false }])
+  expect((await startWorkout('B'))!.session.exercises[0]!.sets).toEqual([{ reps: 8, load: null, rir: null, done: false }])
+})
+
+it('says the repetitions in reserve only when noted', () => {
+  const withRir = (...rirs: (number | null)[]) => formatSets(rirs.map((rir) => ({ ...set(10, 40), rir })))
+  expect(withRir(null, null)).toBe('2 × 10 com 40 kg')
+  expect(withRir(2, 2)).toBe('2 × 10 com 40 kg (RIR 2)')
+  expect(withRir(3, null, 0)).toBe('3 × 10 com 40 kg (RIR 3, – e 0)')
+  expect([parseRir(''), parseRir('0'), parseRir('10'), parseRir('11'), parseRir('x')]).toEqual([null, 0, 10, undefined, undefined])
+})
+
+it('takes the rest of each exercise from the plan, and starts every set without reserve', async () => {
+  const exercise = { name: 'Supino', sets: '1', reps: '10', load: '40' }
+  await savePlan({ id: 'R', name: 'R', exercises: [{ ...exercise, id: 'a', rest: '90' }, { ...exercise, id: 'b', name: 'Remada' }] })
+  const { session } = (await startWorkout('R'))!
+  expect(session.exercises.map((e) => e.restSeconds)).toEqual([90, null])
+  await updateSet(session.id, 'a', 0, { rir: 2, done: true })
+  await addSet(session.id, 'a')
+  const saved = (await getSession(session.id))!
+  expect(saved.exercises[0]!.sets.map((s) => s.rir)).toEqual([2, null])
+  await finishWorkout(session.id)
+  expect((await startWorkout('R'))!.session.exercises[0]!.sets[0]!.rir).toBeNull()
 })

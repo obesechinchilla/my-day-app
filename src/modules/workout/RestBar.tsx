@@ -5,7 +5,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { IconButton, SettingsIcon, Sheet, Switch, TONES } from '@/shared/ui'
 import { getRestSettings, setRestSetting, stepRestSeconds, type RestSettings } from './data'
 import { CHIME_LATE_MS, stopRestAway, watchRestAway } from './restAway'
-import { formatClock, REST_MAX, REST_STEP, restStatus, shiftRest } from './rest'
+import { formatClock, REST_DURATIONS, REST_MAX, REST_STEP, restStatus, shiftRest } from './rest'
 
 interface Rest {
   sessionId: string
@@ -33,8 +33,9 @@ export function useRest(sessionId: string) {
     save({ sessionId, endsAt, setAt: Date.now(), startedBy })
   }
 
-  function start(startedBy?: string) {
-    if (settings) set(Date.now() + settings.seconds * 1000, startedBy)
+  /** Without `seconds`, rests for the time chosen for the whole app. */
+  function start(startedBy?: string, seconds?: number | null) {
+    if (settings) set(Date.now() + (seconds ?? settings.seconds) * 1000, startedBy)
   }
 
   return {
@@ -163,8 +164,6 @@ export function RestBar({ rest }: { rest: ReturnType<typeof useRest> }) {
   )
 }
 
-const DURATIONS = Array.from({ length: REST_MAX / REST_STEP }, (_, i) => (i + 1) * REST_STEP)
-
 function RestSheet({ settings, onClose }: { settings: RestSettings; onClose: () => void }) {
   return (
     <Sheet title="Descanso" onClose={onClose}>
@@ -175,7 +174,7 @@ function RestSheet({ settings, onClose }: { settings: RestSettings; onClose: () 
           onChange={(e) => setRestSetting('seconds', Number(e.target.value))}
           className="border-control bg-surface text-ink h-12 w-full rounded-xl border px-3.5 text-base"
         >
-          {DURATIONS.map((seconds) => (
+          {REST_DURATIONS.map((seconds) => (
             <option key={seconds} value={seconds}>
               {formatClock(seconds)}
             </option>

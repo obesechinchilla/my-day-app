@@ -1,7 +1,8 @@
 import type { SessionExercise, SessionSet } from '@/shared/db'
 import { Link } from '@/shared/lib/router'
-import { Button, MinusIcon, PlusIcon, showToast } from '@/shared/ui'
+import { Button, ClockIcon, MinusIcon, PlusIcon, showToast } from '@/shared/ui'
 import { addSet, formatSets, removeLastSet, updateSet } from './data'
+import { formatClock } from './rest'
 import { SET_COLUMNS } from './setColumns'
 import { SetRow } from './SetRow'
 
@@ -14,10 +15,12 @@ interface ExerciseCardProps {
   sessionId: string
   exercise: SessionExercise
   previous?: SessionSet[]
-  onMarked: (setId: string, done: boolean) => void
+  onMarked: (setId: string, done: boolean, restSeconds: number | null) => void
+  /** Rest of this exercise, to start with a tap; missing when the workout is over. */
+  rest?: { seconds: number; start: () => void }
 }
 
-export function ExerciseCard({ sessionId, exercise, previous, onMarked }: ExerciseCardProps) {
+export function ExerciseCard({ sessionId, exercise, previous, onMarked, rest }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
 
   async function removeSet() {
@@ -27,7 +30,7 @@ export function ExerciseCard({ sessionId, exercise, previous, onMarked }: Exerci
   }
 
   async function change(index: number, patch: Partial<SessionSet>) {
-    if (patch.done !== undefined) onMarked(`${exerciseId}:${index}`, patch.done)
+    if (patch.done !== undefined) onMarked(`${exerciseId}:${index}`, patch.done, exercise.restSeconds)
     const key = `${sessionId}:${exerciseId}:${index}`
     if (patch.load !== undefined && !loadsBefore.has(key)) loadsBefore.set(key, sets[index]?.load ?? null)
     const loadBefore = patch.done ? loadsBefore.get(key) : undefined
@@ -59,7 +62,8 @@ export function ExerciseCard({ sessionId, exercise, previous, onMarked }: Exerci
       <div aria-hidden="true" className={`${SET_COLUMNS} text-muted mt-2 mb-1 text-center text-sm font-semibold`}>
         <span />
         <span>kg</span>
-        <span className="truncate">Repetições</span>
+        <span>Reps</span>
+        <span>RIR</span>
         <span>Feita</span>
       </div>
       <ol className="grid gap-2">
@@ -74,7 +78,7 @@ export function ExerciseCard({ sessionId, exercise, previous, onMarked }: Exerci
           />
         ))}
       </ol>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-1">
         <Button
           variant="ghost"
           icon={MinusIcon}
@@ -94,6 +98,17 @@ export function ExerciseCard({ sessionId, exercise, previous, onMarked }: Exerci
         >
           Série
         </Button>
+        {rest && (
+          <Button
+            variant="ghost"
+            icon={ClockIcon}
+            className="px-2 tabular-nums"
+            aria-label={`Descansar ${formatClock(rest.seconds)} de ${name}`}
+            onClick={rest.start}
+          >
+            {formatClock(rest.seconds)}
+          </Button>
+        )}
       </div>
     </li>
   )

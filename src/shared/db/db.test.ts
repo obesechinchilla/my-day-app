@@ -6,7 +6,8 @@ import { BASE_INDEXES, migrateDump, MIGRATIONS, type Migration } from './migrati
 import { TABLES } from './tables'
 
 const at = '2026-12-22T12:00:00.000Z'
-const note = { id: 'n1', body: 'Oi', title: '', tags: ['casa'], createdAt: at, updatedAt: at }
+const oldNote = { id: 'n1', body: 'Oi', title: '', tags: ['casa'], createdAt: at, updatedAt: at }
+const note = { ...oldNote, pinned: false, reviewedAt: null, secret: null }
 
 describe('backup', () => {
   it('exports and imports everything unchanged', async () => {
@@ -59,7 +60,7 @@ describe('migrations', () => {
   })
   it('adds the water table to a version 1 database and accepts a version 1 backup', async () => {
     const old = new AppDatabase('migration-water', [])
-    await old.notes.add(note)
+    await old.table('notes').add(oldNote)
     old.close()
     const upgraded = new AppDatabase('migration-water')
     expect(await upgraded.notes.toArray()).toEqual([note])
@@ -67,7 +68,7 @@ describe('migrations', () => {
     upgraded.close()
     await Dexie.delete('migration-water')
 
-    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [note] } }))
+    const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 1, tables: { notes: [oldNote] } }))
     expect(backup.tables).toMatchObject({ notes: [note], water: [] })
   })
   it('keeps meals from version 2, without a weight', async () => {
@@ -99,6 +100,33 @@ describe('migrations', () => {
 
     const backup = parseBackup(JSON.stringify({ format: 'daily-app-backup', schemaVersion: 3, tables: { tasks: [task], meals: [meal] } }))
     expect(backup.tables).toMatchObject({ tasks: [{ repeatId: null }], meals: [{ batchId: null }], recipes: [], shoppingItems: [] })
+  })
+  it('keeps plans, workouts and notes from version 4, without the new values', async () => {
+    const plan = { id: 'p1', name: 'A', exercises: [{ id: 'e1', name: 'Supino', sets: 3, reps: 10, load: 40 }], createdAt: at, updatedAt: at }
+    const set = { reps: 10, load: 40, done: true }
+    const session = { id: 's1', planId: 'p1', planName: 'A', day: '2026-12-22', startedAt: at, finishedAt: at, exercises: [{ exerciseId: 'e1', name: 'Supino', sets: [set] }] }
+    const newPlan = { ...plan, exercises: [{ ...plan.exercises[0], restSeconds: null }] }
+    const newSession = { ...session, exercises: [{ ...session.exercises[0], restSeconds: null, sets: [{ ...set, rir: null }] }] }
+    const old = new AppDatabase('migration-5', MIGRATIONS.filter((m) => m.version <= 4))
+    await old.table('workoutPlans').add(plan)
+    await old.table('workoutSessions').add(session)
+    await old.table('notes').add(oldNote)
+    old.close()
+    const upgraded = new AppDatabase('migration-5')
+    expect(await upgraded.workoutPlans.toArray()).toEqual([newPlan])
+    expect(await upgraded.workoutSessions.toArray()).toEqual([newSession])
+    expect(await upgraded.notes.toArray()).toEqual([note])
+    upgraded.close()
+    await Dexie.delete('migration-5')
+
+    const file = (tables: object) => JSON.stringify({ format: 'daily-app-backup', schemaVersion: 4, tables })
+    expect(parseBackup(file({ workoutPlans: [plan], workoutSessions: [session], notes: [oldNote] })).tables).toMatchObject({
+      workoutPlans: [newPlan],
+      workoutSessions: [newSession],
+      notes: [note],
+    })
+    expect(() => parseBackup(file({ workoutSessions: [null] }))).toThrow(BackupError)
+    expect(() => parseBackup(file({ workoutPlans: [{ ...plan, exercises: 'x' }] }))).toThrow(BackupError)
   })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })

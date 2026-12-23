@@ -114,6 +114,8 @@ export interface PlanExercise {
   reps: number
   /** Load in kg; null for body weight or not set. */
   load: number | null
+  /** Rest after each set; null for the one chosen for the whole app. */
+  restSeconds: number | null
 }
 
 export interface WorkoutPlan {
@@ -127,6 +129,8 @@ export interface WorkoutPlan {
 export interface SessionSet {
   reps: number | null
   load: number | null
+  /** Repetitions in reserve: how many more could have been done. Null when not noted. */
+  rir: number | null
   done: boolean
 }
 
@@ -134,6 +138,8 @@ export interface SessionExercise {
   /** Id of the exercise in the plan; links a session to earlier ones. */
   exerciseId: string
   name: string
+  /** Copied from the plan. */
+  restSeconds: number | null
   sets: SessionSet[]
 }
 
@@ -149,11 +155,25 @@ export interface WorkoutSession {
   exercises: SessionExercise[]
 }
 
+/** Text encrypted with a password. The salt also tells which password it was. All in base64. */
+export interface NoteSecret {
+  salt: string
+  iterations: number
+  iv: string
+  data: string
+}
+
 export interface Note {
   id: string
+  /** Markdown. Empty while the note is locked. */
   body: string
   title: string
   tags: string[]
+  pinned: boolean
+  /** When it was dealt with; null while it waits for a review. */
+  reviewedAt: string | null
+  /** The body, when locked. */
+  secret: NoteSecret | null
   createdAt: string
   updatedAt: string
 }
@@ -273,7 +293,7 @@ export const TABLES = {
     isValid: shape({
       id,
       name: str,
-      exercises: list(shape({ id, name: str, sets: num, reps: num, load: nullable(num) })),
+      exercises: list(shape({ id, name: str, sets: num, reps: num, load: nullable(num), restSeconds: nullable(num) })),
       createdAt: instant,
       updatedAt: instant,
     }),
@@ -288,13 +308,28 @@ export const TABLES = {
       startedAt: instant,
       finishedAt: nullable(instant),
       exercises: list(
-        shape({ exerciseId: str, name: str, sets: list(shape({ reps: nullable(num), load: nullable(num), done: bool })) }),
+        shape({
+          exerciseId: str,
+          name: str,
+          restSeconds: nullable(num),
+          sets: list(shape({ reps: nullable(num), load: nullable(num), rir: nullable(num), done: bool })),
+        }),
       ),
     }),
   },
   notes: {
     indexes: 'id, updatedAt',
-    isValid: shape({ id, body: str, title: str, tags: list(str), createdAt: instant, updatedAt: instant }),
+    isValid: shape({
+      id,
+      body: str,
+      title: str,
+      tags: list(str),
+      pinned: bool,
+      reviewedAt: nullable(instant),
+      secret: nullable(shape({ salt: str, iterations: num, iv: str, data: str })),
+      createdAt: instant,
+      updatedAt: instant,
+    }),
   },
   settings: { indexes: 'key', isValid: shape({ key: id }) },
   xpEvents: {

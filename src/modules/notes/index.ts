@@ -9,8 +9,8 @@ const created = { type: 'actionCount', action: CREATE_NOTE.id } as const
 
 export const notesModule: AppModule = {
   id: 'notes',
-  name: 'Notas',
-  shortName: 'Notas',
+  name: 'Notas Fugazes',
+  shortName: 'Fugazes',
   tone: 'notes',
   icon: NotesIcon,
   route: '/notas',

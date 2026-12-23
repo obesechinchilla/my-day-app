@@ -25,11 +25,11 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   const status = inProgress ? 'Em andamento' : formatDay(session.day, today)
 
   /** Runs inside the tap. After the last set of the workout there is nothing to rest for. */
-  function handleMarked(setId: string, done: boolean) {
+  function handleMarked(setId: string, done: boolean, restSeconds: number | null) {
     if (!inProgress) return
     if (!done) rest.cancelFrom(setId)
     else if (countDone(session) + 1 >= countSets(session)) rest.set(null)
-    else if (rest.settings?.auto) rest.start(setId)
+    else if (rest.settings?.auto) rest.start(setId, restSeconds)
   }
 
   async function finish() {
@@ -74,6 +74,11 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
             exercise={exercise}
             previous={previous?.get(exercise.exerciseId)}
             onMarked={handleMarked}
+            rest={
+              inProgress && rest.settings
+                ? { seconds: exercise.restSeconds ?? rest.settings.seconds, start: () => rest.start(undefined, exercise.restSeconds) }
+                : undefined
+            }
           />
         ))}
       </ul>

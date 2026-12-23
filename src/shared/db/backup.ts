@@ -40,6 +40,7 @@ export function parseBackup(text: string): Backup {
   if (data.schemaVersion! > schemaVersion()) {
     throw new BackupError('Esta cópia é de uma versão mais nova do app. Procure uma atualização em Ajustes e tente de novo.')
   }
+  if (!Object.values(data.tables).every(Array.isArray)) throw new BackupError('A cópia está danificada. Nada foi alterado.')
   const migrated = migrateDump(data.tables, data.schemaVersion!)
   const tables: Dump = {}
   for (const name of TABLE_NAMES) {

@@ -1,6 +1,7 @@
 /** Rest between sets, in seconds. */
 export const REST_STEP = 15
 export const REST_MAX = 600
+export const REST_DURATIONS = Array.from({ length: REST_MAX / REST_STEP }, (_, i) => (i + 1) * REST_STEP)
 
 /** How long "Descanso concluído" stays on screen. */
 const DONE_MS = 60_000

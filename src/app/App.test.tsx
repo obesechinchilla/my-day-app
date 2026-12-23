@@ -11,7 +11,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { MODULES } from './modules'
 
 const action = { id: 'planner.complete', moduleId: 'planner', label: '', xp: 10, dailyLimit: 6 }
-const note = (id: string) => ({ id, body: 'Guardada', title: '', tags: [], createdAt: nowIso(), updatedAt: nowIso() })
+const note = (id: string) => ({ id, body: 'Guardada', title: '', tags: [], pinned: false, reviewedAt: null, secret: null, createdAt: nowIso(), updatedAt: nowIso() })
 
 describe('navigation', () => {
   it('opens every module and marks it as current', async () => {
@@ -42,7 +42,7 @@ describe('navigation', () => {
     window.location.hash = '/ajustes'
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Anotar uma ideia' }))
-    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveFocus()
+    expect(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Nota' })).toHaveFocus()
   })
 })
 

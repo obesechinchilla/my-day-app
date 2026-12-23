@@ -19,6 +19,7 @@ import {
 } from './data'
 import { ExerciseNameField } from './ExerciseNameField'
 import { isSameExercise } from './exercises'
+import { formatClock, REST_DURATIONS } from './rest'
 
 /** The return key puts the keyboard away. Saving would leave the screen with the plan half done. */
 function closeKeyboard(event: KeyboardEvent) {
@@ -243,6 +244,21 @@ function ExerciseFields({ exercise, saved, known, index, isLast, errors, autoFoc
           <TextField label="Repetições" inputMode="numeric" {...field('reps')} />
           <TextField label="Carga (kg)" inputMode="decimal" {...field('load')} />
         </div>
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-sm font-semibold">Descanso entre as séries</span>
+          <select
+            value={exercise.rest ?? ''}
+            onChange={(e) => onChange({ ...exercise, rest: e.target.value })}
+            className="border-control bg-surface text-ink h-12 w-full rounded-xl border px-3.5 text-base"
+          >
+            <option value="">O mesmo do app</option>
+            {REST_DURATIONS.map((seconds) => (
+              <option key={seconds} value={seconds}>
+                {formatClock(seconds)}
+              </option>
+            ))}
+          </select>
+        </label>
       </fieldset>
     </li>
   )

@@ -26,6 +26,14 @@ export function parseLoad(text: string): number | null | undefined {
   return value === null || value > MAX_VALUE ? undefined : Math.round(value * 100) / 100
 }
 
+const MAX_RIR = 10
+
+/** Repetitions in reserve. Null when empty, undefined when invalid. */
+export function parseRir(text: string): number | null | undefined {
+  const value = parseReps(text)
+  return value != null && value > MAX_RIR ? undefined : value
+}
+
 /** Text for an input. No thousands separator: "1.000" would be read back as 1. */
 export const toInput = (value: number | null) => (value === null ? '' : String(value).replace('.', ','))
 
@@ -56,12 +64,22 @@ export function formatSets(sets: SessionSet[]): string {
     if (group && last && last.load === set.load && (last.reps === null) === (set.reps === null)) group.push(set)
     else groups.push([set])
   }
-  return groups.map((group) => describeGroup(group, groups.length === 1)).join(', ')
+  const text = groups.map((group) => describeGroup(group, groups.length === 1)).join(', ')
+  const rir = formatRir(sets)
+  return rir ? `${text} (${rir})` : text
 }
 
 export const countSets = (session: WorkoutSession) => session.exercises.reduce((n, e) => n + e.sets.length, 0)
 export const countDone = (session: WorkoutSession) =>
   session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)
+
+/** "RIR 2", "RIR 3, 2 e 0", with a dash for a set without it; empty when none has it. */
+function formatRir(sets: SessionSet[]): string {
+  if (sets.every((s) => s.rir === null)) return ''
+  if (sets.every((s) => s.rir === sets[0]!.rir)) return `RIR ${sets[0]!.rir}`
+  const list = sets.map((s) => s.rir ?? '–')
+  return `RIR ${list.slice(0, -1).join(', ')} e ${list.at(-1)}`
+}
 
 /* ---------- Plans ---------- */
 
@@ -72,6 +90,8 @@ export interface ExerciseDraft {
   sets: string
   reps: string
   load: string
+  /** Seconds of rest; empty for the one of the app. Missing in drafts of earlier versions. */
+  rest?: string
   /** The name came from a suggestion, so it may be another exercise and not a new spelling. */
   picked?: boolean
 }
@@ -92,7 +112,7 @@ export interface PlanErrors {
 type DraftValues = Pick<ExerciseDraft, 'sets' | 'reps' | 'load'>
 const DEFAULT_VALUES: DraftValues = { sets: '3', reps: '10', load: '' }
 
-export const blankExercise = (): ExerciseDraft => ({ id: newId(), name: '', ...DEFAULT_VALUES })
+export const blankExercise = (): ExerciseDraft => ({ id: newId(), name: '', ...DEFAULT_VALUES, rest: '' })
 
 /**
  * Names the exercise. Values nobody typed (the defaults, or `filled` by an earlier choice) become
@@ -118,6 +138,7 @@ export const toDraft = (plan: WorkoutPlan): PlanDraft => ({
     sets: toInput(e.sets),
     reps: toInput(e.reps),
     load: toInput(e.load),
+    rest: toInput(e.restSeconds),
   })),
 })
 
@@ -135,7 +156,7 @@ function validatePlan(draft: PlanDraft) {
     if (!reps) problems.reps = 'Use 1 ou mais'
     if (load === undefined) problems.load = 'Ex.: 12,5'
     if (Object.keys(problems).length > 0) errors.exercises[e.id] = problems
-    return { id: e.id, name: e.name.trim(), sets: sets ?? 0, reps: reps ?? 0, load: load ?? null }
+    return { id: e.id, name: e.name.trim(), sets: sets ?? 0, reps: reps ?? 0, load: load ?? null, restSeconds: e.rest ? clampRest(Number(e.rest)) : null }
   })
 
   const valid = !errors.name && !errors.list && Object.keys(errors.exercises).length === 0
@@ -245,9 +266,9 @@ export function buildSession(plan: WorkoutPlan, previous: Map<string, SessionSet
       const planLoad = last.length && last.every((s) => s.load === null) ? null : e.load
       const sets = Array.from({ length: e.sets }, (_, i) => {
         const used = last[i] ?? last.at(-1)
-        return { reps: used?.reps ?? e.reps, load: used?.load ?? planLoad, done: false }
+        return { reps: used?.reps ?? e.reps, load: used?.load ?? planLoad, rir: null, done: false }
       })
-      return { exerciseId: e.id, name: e.name, sets }
+      return { exerciseId: e.id, name: e.name, restSeconds: e.restSeconds, sets }
     }),
   }
 }
@@ -294,7 +315,7 @@ export async function updateSet(
   patch: Partial<SessionSet>,
   loadBefore?: number | null,
 ): Promise<boolean> {
-  if (!isValidValue(patch.reps) || !isValidValue(patch.load)) return true
+  if (![patch.reps, patch.load, patch.rir].every(isValidValue)) return true
   let refused = false
   await changeSets(sessionId, exerciseId, (sets, session) => {
     const set = sets[index]
@@ -308,11 +329,11 @@ export async function updateSet(
   return !refused
 }
 
-/** The new set repeats the values of the last one. */
+/** The new set repeats the values of the last one, but not how hard it was. */
 export const addSet = (sessionId: string, exerciseId: string) =>
   changeSets(sessionId, exerciseId, (sets, session) => {
     // In a finished workout, a set is only added because it was done.
-    sets.push({ reps: null, load: null, ...sets.at(-1), done: session.finishedAt !== null })
+    sets.push({ reps: null, load: null, ...sets.at(-1), rir: null, done: session.finishedAt !== null })
   })
 
 /** Keeps at least one set. Returns the undo, or false when refused for the same reason as in `updateSet`. */

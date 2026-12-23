@@ -8,6 +8,7 @@ import { QuickCapture } from './QuickCapture'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
 
+const edit = async () => userEvent.click(await screen.findByRole('button', { name: 'Editar nota' }))
 const captureField = () => screen.getByRole('textbox', { name: 'Nota' })
 
 it('captures a note, and undo gives the text back', async () => {
@@ -71,6 +72,7 @@ it('keeps the capture draft after closing and saves once with Ctrl+Enter', async
 it('saves edits even when closed right after typing', async () => {
   const note = await createNote('antes')
   const { unmount } = render(<Screen path={[note.id]} />)
+  await edit()
   const body = await screen.findByLabelText('Texto')
   fireEvent.change(body, { target: { value: 'depois' } })
   fireEvent.change(body, { target: { value: 'depois de tudo' } })
@@ -82,6 +84,7 @@ it('does not touch a note that was only opened', async () => {
   const user = userEvent.setup()
   const note = await createNote('igual')
   const { unmount } = render(<Screen path={[note.id]} />)
+  await edit()
   await user.click(await screen.findByLabelText('Texto'))
   await user.click(screen.getByLabelText('Tags (opcional)'))
   await user.tab()
@@ -95,6 +98,7 @@ it('adds, suggests and removes tags', async () => {
   await updateNote(other.id, { tags: ['Trabalho'] })
   const note = await createNote('texto')
   render(<Screen path={[note.id]} />)
+  await edit()
   const field = await screen.findByLabelText('Tags (opcional)')
   await user.type(field, '#casa{Enter}')
   await user.type(field, 'rua,')

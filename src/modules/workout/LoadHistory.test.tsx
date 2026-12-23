@@ -6,7 +6,7 @@ import { matchRoute, usePath } from '@/shared/lib/router'
 import { exerciseHistory, listTrainedExercises, savePlan, startWorkout } from './data'
 import { Screen } from './Screen'
 
-const set = (reps: number, load: number | null, done = true): SessionSet => ({ reps, load, done })
+const set = (reps: number, load: number | null, done = true): SessionSet => ({ reps, load, rir: null, done })
 
 const addPast = (day: string, exerciseId: string, name: string, sets: SessionSet[], over: Partial<WorkoutSession> = {}) =>
   db.workoutSessions.add({
@@ -16,7 +16,7 @@ const addPast = (day: string, exerciseId: string, name: string, sets: SessionSet
     day,
     startedAt: `${day}T10:00:00.000Z`,
     finishedAt: `${day}T11:00:00.000Z`,
-    exercises: [{ exerciseId, name, sets }],
+    exercises: [{ exerciseId, name, restSeconds: null, sets }],
     ...over,
   })
 

@@ -1,11 +1,14 @@
-import { plural } from '@/shared/lib/text'
+import { formatNumber, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { describeNote, listNotes } from './data'
+import { isDue, useNow } from './review'
 
 export function TodaySummary() {
   const notes = useLiveQuery(listNotes)
+  const now = useNow()
   if (!notes) return <div className="h-19" aria-hidden="true" />
   if (notes.length === 0) return <p>Nenhuma nota ainda. Toque no lápis para anotar uma ideia.</p>
+  const due = notes.filter((note) => isDue(note, now)).length
   return (
     <>
       <ul className="space-y-1">
@@ -15,7 +18,7 @@ export function TodaySummary() {
           </li>
         ))}
       </ul>
-      <p className="text-notes-ink mt-1 text-sm">{plural(notes.length, 'nota', 'notas')}</p>
+      <p className="text-notes-ink mt-1 text-sm">{plural(notes.length, 'nota', 'notas') + (due > 0 ? `, ${formatNumber(due)} para revisar` : '')}</p>
     </>
   )
 }

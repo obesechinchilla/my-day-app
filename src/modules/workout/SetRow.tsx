@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SessionSet } from '@/shared/db'
 import { CheckIcon, showFailedSave, showToast, TextField } from '@/shared/ui'
-import { parseLoad, parseReps, toInput } from './data'
+import { parseLoad, parseReps, parseRir, toInput } from './data'
 import { SET_COLUMNS } from './setColumns'
 
 interface SetRowProps {
@@ -34,12 +34,19 @@ export function SetRow({ set, number, exerciseName, onChange, onLoadLeft }: SetR
         parse={parseReps}
         onChange={(reps) => onChange({ reps })}
       />
+      <NumberField
+        label={`Repetições em reserva, ${description}`}
+        inputMode="numeric"
+        value={set.rir}
+        parse={parseRir}
+        onChange={(rir) => onChange({ rir })}
+      />
       <button
         type="button"
         aria-pressed={set.done}
         aria-label={`Feita, ${description}`}
         onClick={() => onChange({ done: !set.done })}
-        className={`grid h-12 w-14 place-items-center rounded-xl border transition-transform active:scale-95 ${
+        className={`grid h-12 w-full place-items-center rounded-xl border transition-transform active:scale-95 ${
           set.done ? 'bg-workout-strong text-on-strong border-transparent' : 'border-control text-muted'
         }`}
       >
@@ -70,6 +77,7 @@ function NumberField({ label, inputMode, value, parse, onChange, onLeave }: Numb
     <TextField
       label={label}
       hideLabel
+      className="[&_input]:px-1.5 [&_input]:text-center"
       inputMode={inputMode}
       enterKeyHint="done"
       value={text}

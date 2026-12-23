@@ -8,11 +8,12 @@ import { NoteEditor } from './NoteEditor'
 afterEach(() => vi.restoreAllMocks())
 
 const title = () => screen.findByLabelText('Título (opcional)')
+const edit = async () => userEvent.click(await screen.findByRole('button', { name: 'Editar nota' }))
 
 it('keeps what was written in another window when a different field is typed here', async () => {
   const { id } = await createNote('texto')
   render(<NoteEditor id={id} />)
-  await title()
+  await edit()
   await act(() => updateNote(id, { body: 'texto e mais um parágrafo' }))
   await waitFor(() => expect(screen.getByLabelText('Texto')).toHaveValue('texto e mais um parágrafo'))
   await userEvent.type(await title(), 'Lista')
@@ -22,7 +23,7 @@ it('keeps what was written in another window when a different field is typed her
 it('shows the other window\'s text on coming back to a field typed here before', async () => {
   const { id } = await createNote('texto')
   render(<NoteEditor id={id} />)
-  await title()
+  await edit()
   await userEvent.type(screen.getByLabelText('Texto'), '!')
   await waitFor(async () => expect((await getNote(id))!.body).toBe('texto!'))
   await screen.findByText('Salvo')
@@ -34,7 +35,7 @@ it('shows the other window\'s text on coming back to a field typed here before',
 it('sends a field whose save failed along with the next change', async () => {
   const { id } = await createNote('texto')
   render(<NoteEditor id={id} />)
-  await title()
+  await edit()
   const put = vi.spyOn(db.notes, 'put').mockRejectedValueOnce(new Error('full'))
   await userEvent.type(screen.getByLabelText('Texto'), '!')
   expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument()
@@ -46,7 +47,7 @@ it('sends a field whose save failed along with the next change', async () => {
 it('keeps the text on screen when its save fails while the app is being left, and repairs it with the next one', async () => {
   const { id } = await createNote('texto')
   render(<NoteEditor id={id} />)
-  await title()
+  await edit()
   const put = vi.spyOn(db.notes, 'put').mockRejectedValueOnce(new Error('full'))
   // Both at once: the second is on its way before the first one fails.
   fireEvent.change(screen.getByLabelText('Texto'), { target: { value: 'texto novo' } })

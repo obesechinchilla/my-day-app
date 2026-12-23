@@ -47,6 +47,28 @@ export const MIGRATIONS: Migration[] = [
       meals: (dump.meals ?? []).map((meal) => ({ ...(meal as object), batchId: null })),
     }),
   },
+  // Repetitions in reserve, rest of each exercise, and notes that can be pinned, reviewed and locked.
+  {
+    version: 5,
+    migrate: (dump) => {
+      const withRest = (row: unknown, change = (exercise: object) => exercise) => {
+        // A damaged file goes on as it is: the check after the migrations refuses it.
+        const { exercises } = (row ?? {}) as { exercises?: unknown }
+        if (!Array.isArray(exercises)) return row
+        return { ...(row as object), exercises: exercises.map((e: object) => change({ ...e, restSeconds: null })) }
+      }
+      const withRir = (exercise: object) => {
+        const { sets } = exercise as { sets?: unknown }
+        return Array.isArray(sets) ? { ...exercise, sets: sets.map((set: object) => ({ ...set, rir: null })) } : exercise
+      }
+      return {
+        ...dump,
+        workoutPlans: (dump.workoutPlans ?? []).map((plan) => withRest(plan)),
+        workoutSessions: (dump.workoutSessions ?? []).map((session) => withRest(session, withRir)),
+        notes: (dump.notes ?? []).map((note) => ({ ...(note as object), pinned: false, reviewedAt: null, secret: null })),
+      }
+    },
+  },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1

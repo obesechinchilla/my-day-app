@@ -1,9 +1,11 @@
-import { db, type Note } from '@/shared/db'
+import { db, type Note, type NoteSecret } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { nowIso } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { normalize } from '@/shared/lib/text'
 import { CREATE_NOTE } from './actions'
+import { plainText } from './parseMarkdown'
+import { decrypt, encrypt, type LockKey } from './secret'
 
 export type NoteChanges = Partial<Pick<Note, 'title' | 'body' | 'tags'>>
 
@@ -36,8 +38,11 @@ export function collectTags(notes: Note[]): string[] {
 
 /* ---------- Reading ---------- */
 
-/** Most recently updated first. */
-export const listNotes = (): Promise<Note[]> => db.notes.orderBy('updatedAt').reverse().toArray()
+/** Pinned ones first, then the most recently updated. */
+export async function listNotes(): Promise<Note[]> {
+  const notes = await db.notes.orderBy('updatedAt').reverse().toArray()
+  return notes.sort((a, b) => Number(b.pinned) - Number(a.pinned))
+}
 
 export const getNote = async (id: string): Promise<Note | null> => (await db.notes.get(id)) ?? null
 
@@ -54,7 +59,8 @@ export function searchNotes(notes: Note[], query: string, tag: string | null = n
 
 /** Title (or first line) and the rest of the text, for lists. */
 export function describeNote(note: Note): { heading: string; preview: string } {
-  const body = note.body.trim()
+  if (note.secret) return { heading: note.title || 'Nota travada', preview: note.title && 'Nota travada' }
+  const body = plainText(note.body).trim()
   if (note.title) return { heading: note.title, preview: body }
   const [firstLine = '', ...rest] = body.split('\n')
   return { heading: firstLine.trim() || 'Nota sem texto', preview: rest.join('\n').trim() }
@@ -66,7 +72,7 @@ const WORDS_BEFORE = 5
 export function findExcerpt(note: Note, query: string): { before: string; match: string; after: string } | null {
   const heading = normalize(describeNote(note).heading)
   const missing = normalize(query).split(/\s+/).filter((word) => word && !heading.includes(word))
-  const text = note.body.trim().split(/\s+/)
+  const text = plainText(note.body).trim().split(/\s+/)
   const at = text.findIndex((part) => missing.some((word) => normalize(part).includes(word)))
   if (at < 0) return null
   const start = Math.max(0, at - WORDS_BEFORE)
@@ -80,13 +86,25 @@ export function findExcerpt(note: Note, query: string): { before: string; match:
 /** Plain text to send to another app. */
 export const noteText = ({ title, body }: Pick<Note, 'title' | 'body'>): string => [title.trim(), body.trim()].filter(Boolean).join('\n\n')
 
+/** Characters Obsidian does not take in the name of a note. */
+const NOT_IN_NAMES = /[\\/:*?"<>|#^[\]]/g
+
+/** Address that opens Obsidian with a new note. Its tags cannot have spaces. */
+export function obsidianUrl(note: Note): string {
+  const name = describeNote(note).heading.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const tags = note.tags.map((tag) => `  - "${tag.replace(/["\\]/g, '').replace(/\s+/g, '-')}"\n`).join('')
+  const content = (tags && `---\ntags:\n${tags}---\n\n`) + note.body.trim()
+  return `obsidian://new?name=${encodeURIComponent(name || 'Nota')}&content=${encodeURIComponent(content)}`
+}
+
 /* ---------- Writing ---------- */
 
-export async function createNote(text: string): Promise<Note> {
+export async function createNote(text: string, more: Pick<NoteChanges, 'title' | 'tags'> = {}): Promise<Note> {
   const body = text.trim()
-  if (!body) throw new Error('A note needs text')
+  const title = more.title?.trim() ?? ''
+  if (!body && !title) throw new Error('A note needs text')
   const now = nowIso()
-  const note: Note = { id: newId(), body, title: '', tags: [], createdAt: now, updatedAt: now }
+  const note: Note = { id: newId(), body, title, tags: normalizeTags(more.tags ?? []), pinned: false, reviewedAt: null, secret: null, createdAt: now, updatedAt: now }
   await db.transaction('rw', db.notes, db.xpEvents, async () => {
     await db.notes.add(note)
     await recordAction(CREATE_NOTE, note.id)
@@ -99,6 +117,7 @@ export async function updateNote(id: string, changes: NoteChanges): Promise<void
   await db.transaction('rw', db.notes, async () => {
     const note = await db.notes.get(id)
     if (!note) throw new Error('Note not found')
+    if (note.secret && changes.body !== undefined) throw new Error('The body of a locked note is written with its key')
     const next = { ...note, ...changes }
     next.title = next.title.trim()
     next.tags = normalizeTags(next.tags)
@@ -106,6 +125,65 @@ export async function updateNote(id: string, changes: NoteChanges): Promise<void
     if (changed) await db.notes.put({ ...next, updatedAt: nowIso() })
   })
 }
+
+export async function setPinned(id: string, pinned: boolean): Promise<void> {
+  await db.notes.update(id, { pinned })
+}
+
+export async function setReviewed(id: string, reviewed: boolean): Promise<void> {
+  await db.notes.update(id, { reviewedAt: reviewed ? nowIso() : null })
+}
+
+/* ---------- Lock ---------- */
+
+/** One password opens every locked note: a new one is only made when there is none to check it against. */
+export async function findSecret(): Promise<NoteSecret | null> {
+  return (await listNotes()).find((n) => n.secret)?.secret ?? null
+}
+
+let queue: Promise<unknown> = Promise.resolve()
+/** Encrypting takes time: without a queue, an older text could be saved after a newer one. */
+function inOrder<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job)
+  queue = run.catch(() => {})
+  return run
+}
+
+/** Like `updateNote`, for a locked note. */
+export function updateLockedNote(id: string, { body, ...rest }: NoteChanges, key: LockKey): Promise<void> {
+  return inOrder(async () => {
+    const secret = body === undefined ? null : await encrypt(key, body)
+    await db.transaction('rw', db.notes, async () => {
+      const note = await db.notes.get(id)
+      if (note?.secret?.salt !== key.salt) throw new Error('Note not locked with this key')
+      if (secret) await db.notes.update(id, { secret, updatedAt: nowIso() })
+      await updateNote(id, rest)
+    })
+  })
+}
+
+/** Changes the note between locked and not, starting over if its text changes meanwhile. */
+function convert(id: string, change: (note: Note) => Promise<Pick<Note, 'body' | 'secret'> | null>): Promise<void> {
+  return inOrder(async () => {
+    for (let saved = false; !saved; ) {
+      const note = await db.notes.get(id)
+      const next = note && (await change(note))
+      if (!next) return
+      saved = await db.transaction('rw', db.notes, async () => {
+        const now = await db.notes.get(id)
+        if (now?.body !== note.body || now.secret?.data !== note.secret?.data) return !now
+        await db.notes.update(id, next)
+        return true
+      })
+    }
+  })
+}
+
+export const lockNote = (id: string, key: LockKey) =>
+  convert(id, async ({ body, secret }) => (secret ? null : { body: '', secret: await encrypt(key, body) }))
+
+export const unlockNote = (id: string, key: LockKey) =>
+  convert(id, async ({ secret }) => secret && { body: await decrypt(key, secret), secret: null })
 
 /** Returns the function that undoes it, or null when it was already gone. */
 export async function deleteNote(id: string): Promise<(() => Promise<void>) | null> {
