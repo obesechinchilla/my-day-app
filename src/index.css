@@ -40,6 +40,9 @@
   --color-notes: light-dark(#ffe680, #3d3310);
   --color-notes-strong: light-dark(#8a6500, #f2c832);
   --color-notes-ink: light-dark(#5a4100, #ffe07a);
+  --color-sleep: light-dark(#e5daff, #30234d);
+  --color-sleep-strong: light-dark(#7748cc, #b89cff);
+  --color-sleep-ink: light-dark(#46248a, #dacbff);
 
   --radius-card: 1.25rem;
   --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);

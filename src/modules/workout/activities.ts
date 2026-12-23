@@ -3,7 +3,7 @@ import type { Activity, ActivityKind, WorkoutSession } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { isDay, nowIso, today, weekStart, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
-import { formatNumber, parseDecimal, plural } from '@/shared/lib/text'
+import { formatMinutes, formatNumber, parseDecimal, plural } from '@/shared/lib/text'
 import { LOG_WORKOUT } from './actions'
 
 export interface ActivityType {
@@ -35,12 +35,6 @@ function parseAmount(text: string, max: number, decimals: number): number | null
 }
 export const parseMinutes = (text: string) => parseAmount(text, MAX_MINUTES, 0)
 export const parseKm = (text: string) => parseAmount(text, MAX_KM, 2)
-
-/** "45 min", "1 h 30 min". */
-export function formatMinutes(minutes: number): string {
-  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
-  return [hours > 0 && `${hours} h`, (rest > 0 || hours === 0) && `${rest} min`].filter(Boolean).join(' ')
-}
 
 /** "6:00 min/km". */
 function formatPace(minutes: number, km: number): string {

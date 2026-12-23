@@ -18,5 +18,11 @@ export function parseDecimal(text: string): number | null {
   return Number(clean)
 }
 
+/** "45 min", "1 h 30 min". */
+export function formatMinutes(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return [hours > 0 && `${hours} h`, (rest > 0 || hours === 0) && `${rest} min`].filter(Boolean).join(' ')
+}
+
 /** Text for a number field, with the decimal comma and no thousands separator. */
 export const decimalText = (value: number): string => String(value).replace('.', ',')

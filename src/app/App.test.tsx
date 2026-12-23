@@ -18,9 +18,12 @@ describe('navigation', () => {
     render(<App />)
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     for (const m of MODULES) {
-      await userEvent.click(within(nav).getByRole('link', { name: m.shortName }))
+      const link = within(nav).queryByRole('link', { name: m.shortName })
+      // Those that do not fit in the bar are in "Mais".
+      if (!link) await userEvent.click(within(nav).getByRole('button', { name: 'Mais' }))
+      await userEvent.click(link ?? within(nav).getByRole('link', { name: m.name }))
       expect(await screen.findByRole('heading', { level: 1, name: m.name })).toBeVisible()
-      expect(within(nav).getByRole('link', { name: m.shortName })).toHaveAttribute('aria-current', 'page')
+      if (link) expect(link).toHaveAttribute('aria-current', 'page')
     }
   })
   it('shows a way back from an unknown address', async () => {

@@ -1,6 +1,6 @@
 # App pessoal do dia a dia
 
-App de uso pessoal (uma única pessoa) que reúne num só lugar metas e tarefas do dia, calorias, treino e notas. É usado várias vezes por dia, muitas vezes no celular e com pressa: na academia, na cozinha, na rua.
+App de uso pessoal (uma única pessoa) que reúne num só lugar metas e tarefas do dia, calorias, treino, notas e sono. É usado várias vezes por dia, muitas vezes no celular e com pressa: na academia, na cozinha, na rua.
 
 Converse e escreva os textos da interface em português do Brasil. Código, nomes de arquivos e commits em inglês.
 
@@ -9,7 +9,7 @@ Converse e escreva os textos da interface em português do Brasil. Código, nome
 Fazer agora:
 - Estrutura do app, navegação entre módulos e tela inicial "Hoje"
 - Armazenamento local, com exportar e importar os dados em JSON
-- Versão mínima dos quatro módulos abaixo
+- Versão mínima dos módulos abaixo
 - Gamificação comum a todos os módulos: XP, níveis, sequência e conquistas
 
 Não fazer ainda: login, servidor, sincronização entre aparelhos, notificações, IA dentro do app, gráficos avançados. Se algo disso parecer necessário, pergunte antes.
@@ -22,6 +22,7 @@ Não fazer ainda: login, servidor, sincronização entre aparelhos, notificaçõ
 | Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente; água numa garrafa que enche até a meta |
 | Treino | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício; registrar corrida e jiu-jitsu sem ficha |
 | Notas Fugazes | `notes` | Captura rápida com o texto em foco, título e tags opcionais; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |
+| Sono | `sleep` | Registrar a noite à mão (hora de dormir e de acordar), uma por dia; gráfico de 7, 30 ou 90 dias com uma bolinha por noite, ligadas entre si; média do período, sem meta nem julgamento |
 
 A tela "Hoje" mostra nível, XP e sequência, um resumo de cada módulo e um botão de captura rápida de nota.
 

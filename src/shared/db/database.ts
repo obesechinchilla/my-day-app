@@ -6,6 +6,7 @@ import type {
   Goal,
   GoalAdvance,
   Meal,
+  Night,
   Note,
   Recipe,
   Setting,
@@ -50,6 +51,7 @@ export class AppDatabase extends Dexie {
   declare workoutPlans: Table<WorkoutPlan, string>
   declare workoutSessions: Table<WorkoutSession, string>
   declare activities: Table<Activity, string>
+  declare nights: Table<Night, string>
   declare notes: Table<Note, string>
   declare settings: Table<Setting, string>
   declare xpEvents: Table<XpEvent, string>

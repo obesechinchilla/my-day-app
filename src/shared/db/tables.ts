@@ -202,6 +202,16 @@ export interface Activity {
   createdAt: string
 }
 
+export interface Night {
+  id: string
+  /** Day of waking up. At most one night for each. */
+  day: Day
+  /** `HH:MM`, on the evening before or already on `day`. */
+  bedTime: string
+  wakeTime: string
+  createdAt: string
+}
+
 /** Text encrypted with a password. The salt also tells which password it was. All in base64. */
 export interface NoteSecret {
   salt: string
@@ -397,6 +407,10 @@ export const TABLES = {
       notes: str,
       createdAt: instant,
     }),
+  },
+  nights: {
+    indexes: 'id, day',
+    isValid: shape({ id, day: isDay, bedTime: time, wakeTime: time, createdAt: instant }),
   },
   notes: {
     indexes: 'id, updatedAt',

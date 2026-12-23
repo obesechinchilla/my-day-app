@@ -1,6 +1,6 @@
 # Meu dia
 
-App pessoal que reúne metas, calorias, treino e notas, com XP, níveis, sequência e conquistas. Funciona offline e guarda tudo no próprio aparelho.
+App pessoal que reúne metas, calorias, treino, notas e sono, com XP, níveis, sequência e conquistas. Funciona offline e guarda tudo no próprio aparelho.
 
 - Regras do produto e da arquitetura: [CLAUDE.md](CLAUDE.md)
 - Como escrever um módulo: [docs/module-guide.md](docs/module-guide.md)

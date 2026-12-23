@@ -3,7 +3,7 @@ import type { Achievement, XpAction } from './gamification'
 import type { IconProps } from './ui/icons'
 
 /** Colour family of a module. Classes are in `TONES` (shared/ui): soft background, strong fill, readable ink. */
-export type Tone = 'planner' | 'calories' | 'workout' | 'notes'
+export type Tone = 'planner' | 'calories' | 'workout' | 'notes' | 'sleep'
 
 /** The only thing `app/` knows about a module. Exported by `src/modules/<name>/index.ts`. */
 export interface AppModule {

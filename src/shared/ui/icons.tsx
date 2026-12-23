@@ -33,6 +33,7 @@ export const CaloriesIcon = icon(<><path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.500 3v1
 export const WaterIcon = icon(<path d="M12 3.500c3.500 4 6 7 6 10.500a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-10.500Z" />)
 export const WorkoutIcon = icon(<path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11" />)
 export const NotesIcon = icon(<path d="M5 4h14v10l-6 6H5ZM19 14h-6v6M9 9h6" />)
+export const SleepIcon = icon(<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10ZM15 4h4.500L15 9h4.500" />)
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />)
 export const MinusIcon = icon(<path d="M5 12h14" />)
 export const CheckIcon = icon(<path d="m5 12.500 4.500 4.500L19 7.500" />)
