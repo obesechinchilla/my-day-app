@@ -37,14 +37,29 @@ export function goOnEnter(event: KeyboardEvent, field: RefObject<HTMLInputElemen
   field.current?.focus()
 }
 
+interface FoodSuggestionsProps {
+  text: FoodText
+  preferRaw?: boolean
+  /** Names already offered above, for a meal typed by its total: then the list is shorter and says nothing when empty. */
+  besides?: string[]
+  onPick: (food: Pick<FoodText, 'name' | 'per100' | 'macros'>) => void
+}
+
 /** Foods that match the name. Hides once one is chosen, giving the space to the weight. */
-export function FoodSuggestions({ text, preferRaw, onPick }: { text: FoodText; preferRaw?: boolean; onPick: (food: Pick<FoodText, 'name' | 'per100' | 'macros'>) => void }) {
-  const own = useLiveQuery(() => recentFoods(50)) ?? []
-  const foods = findFoods(text.name, own, 5, preferRaw)
+export function FoodSuggestions({ text, preferRaw, besides, onPick }: FoodSuggestionsProps) {
+  const own = useLiveQuery(() => recentFoods(50))
+  if (!own) return null
+  const skipped = new Set(besides?.map(normalize))
+  const foods = findFoods(text.name, own, besides ? 3 + skipped.size : 5, preferRaw).filter((f) => !skipped.has(normalize(f.name))).slice(0, besides ? 3 : 5)
   const chosen = foods.some((f) => normalize(f.name) === normalize(text.name) && decimalText(f.kcalPer100g) === text.per100)
-  if (chosen || !foods.length) return null
+  if (chosen) return null
+  if (!foods.length) {
+    // Two letters rarely say what it is, and with the calories typed there is nothing left to explain.
+    if (besides || normalize(text.name).length < 3 || text.per100) return null
+    return <p className="text-muted mt-2 text-sm">Não está na lista. Digite as kcal do rótulo e, na próxima vez, este alimento aparece aqui.</p>
+  }
   return (
-    <ul aria-label="Alimentos parecidos" className="mt-2 grid gap-1">
+    <ul aria-label={besides ? 'Alimentos por peso' : 'Alimentos parecidos'} className="mt-2 grid gap-1">
       {foods.map((food: Food) => (
         <li key={food.name}>
           <button
@@ -53,7 +68,7 @@ export function FoodSuggestions({ text, preferRaw, onPick }: { text: FoodText; p
             onClick={() => onPick({ name: food.name, per100: decimalText(food.kcalPer100g), macros: food.macrosPer100g })}
           >
             <span className="min-w-0 break-words">{food.name}</span>
-            <span className="text-muted shrink-0 text-sm tabular-nums">{formatNumber(food.kcalPer100g)} kcal</span>
+            <span className="text-muted shrink-0 text-sm tabular-nums">{formatNumber(food.kcalPer100g)} kcal{besides && ' em 100 g'}</span>
           </button>
         </li>
       ))}

@@ -171,19 +171,6 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
-          {draft.byWeight && (
-            <FoodSuggestions
-              text={draft}
-              onPick={(food) => {
-                // The list goes away first, or the field would be scrolled to where it no longer is.
-                flushSync(() => {
-                  setDraft({ ...draft, ...food })
-                  setError(null)
-                })
-                focusWeight(gramsField.current)
-              }}
-            />
-          )}
           {!draft.byWeight && suggestions.length > 0 && (
             <ul aria-label="Refeições recentes parecidas" className="mt-2 grid gap-1">
               {suggestions.map((m) => (
@@ -199,6 +186,20 @@ export function MealSheet({ day, meal, onClose }: MealSheetProps) {
                 </li>
               ))}
             </ul>
+          )}
+          {(draft.byWeight || !meal) && (
+            <FoodSuggestions
+              text={draft}
+              besides={draft.byWeight ? undefined : suggestions.map((m) => m.name)}
+              onPick={(food) => {
+                // The list goes away first, or the field would be scrolled to where it no longer is.
+                flushSync(() => {
+                  setDraft({ ...draft, ...food, byWeight: true })
+                  setError(null)
+                })
+                focusWeight(gramsField.current)
+              }}
+            />
           )}
         </div>
         {draft.byWeight && (

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { listMeals } from './data'
 import { FOODS } from './foods'
 import { MealSheet } from './MealSheet'
@@ -19,6 +19,35 @@ it('only has measures of listed foods, with likely weights', () => {
   }
   expect(measuresOf('PAO FRANCES')).not.toEqual([])
   expect(measuresOf('Comida da vó')).toEqual([])
+})
+
+it('offers foods of the list to a meal typed by its total, and goes on by weight', async () => {
+  const user = userEvent.setup()
+  render(<MealSheet day={DAY} onClose={() => {}} />)
+  await user.type(screen.getByLabelText(/^Nome/), 'baguete')
+  await user.click(await screen.findByRole('button', { name: /^Baguete de fermentação natural/ }))
+  expect(screen.getByRole('radio', { name: 'Por peso' })).toBeChecked()
+  expect(screen.getByLabelText('kcal em 100 g')).toHaveValue('272')
+  await user.type(screen.getByLabelText('Peso (g)'), '100')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(await listMeals(DAY)).toMatchObject([{ kcal: 272, weight: { grams: 100, macrosPer100g: { carbs: 51.9 } } }])
+})
+
+it('says what to do with a food that is not listed, and offers it the next time', async () => {
+  const user = userEvent.setup()
+  const { unmount } = render(<MealSheet day={DAY} onClose={() => {}} />)
+  await user.click(screen.getByRole('radio', { name: 'Por peso' }))
+  await user.type(screen.getByLabelText(/^Nome/), 'Tareco')
+  expect(await screen.findByText(/^Não está na lista/)).toBeVisible()
+  await user.type(screen.getByLabelText('kcal em 100 g'), '400')
+  expect(screen.queryByText(/^Não está na lista/)).toBeNull()
+  await user.type(screen.getByLabelText('Peso (g)'), '50')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  await vi.waitFor(async () => expect(await listMeals(DAY)).toHaveLength(1))
+  unmount()
+  render(<MealSheet day={DAY} onClose={() => {}} />)
+  await user.type(screen.getByLabelText(/^Nome/), 'tarec')
+  expect(await screen.findByRole('button', { name: /^Tareco/ })).toBeVisible()
 })
 
 it('adds one unit at each tap', async () => {

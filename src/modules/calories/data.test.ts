@@ -209,6 +209,11 @@ it('finds foods by everyday names', () => {
   expect(names('pão levain')).toEqual(['Pão de fermentação natural'])
   expect(names('sourdough')).toHaveLength(2)
   expect(names('pao')).toContain('Pão de fermentação natural')
+  // In the plural, and with words that only join others.
+  expect(names('ovos')[0]).toBe('Ovo cozido')
+  expect(names('pães de fermentação natural')).toEqual(['Pão de fermentação natural'])
+  expect(names('pão com fermentação natural')).toEqual(['Pão de fermentação natural'])
+  for (const text of ['bananas', 'feijões', 'camarões', 'nozes', 'pastéis', 'cereais', 'maçãs', 'queijos']) expect(names(text), text).not.toEqual([])
   // Every listed name of a synonym exists.
   for (const text of ['strogonoff', 'bife', 'macaxeira', 'jerimum', 'mexerica', 'bergamota', 'muçarela', 'pão de sal', 'cacetinho', 'coca-cola', 'espaguete', 'massa madre', 'baguette', 'pão árabe', 'pão pita', 'pão de cachorro-quente', 'blueberry', 'hummus', 'champignon', 'manteiga de amendoim', 'cuscuz de sêmola']) expect(names(text)).not.toEqual([])
 })
