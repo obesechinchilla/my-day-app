@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { XpEvent } from '@/shared/db'
 import { addDays } from '@/shared/lib/dates'
-import { achievementStatus, computeProgress, computeStreak, levelForXp, weekByModule, xpForLevel } from './progress'
+import { GENERAL_ACHIEVEMENTS } from './general'
+import { achievementStatus, closestFirst, computeProgress, computeStreak, levelForXp, weekByModule, xpForLevel } from './progress'
 
 let n = 0
 const event = (over: Partial<XpEvent> = {}): XpEvent => {
@@ -99,6 +100,11 @@ it('tells the days of this week with something registered, for each module', () 
 })
 
 describe('achievements', () => {
+  it('starts the suggestions with the easiest ones', () => {
+    const first = (days: number) => closestFirst(achievementStatus(GENERAL_ACHIEVEMENTS, computeProgress(Array.from({ length: days }, (_, i) => event({ day: addDays('2026-12-20', i) })), '2026-12-22')).filter((a) => !a.unlocked))[0]!.id
+    expect(first(0)).toBe('general.first-day')
+    expect(first(2)).toBe('general.streak-3')
+  })
   it('counts actions beyond the daily XP limit and caps the shown value', () => {
     const p = computeProgress(Array.from({ length: 5 }, () => event()), '2026-12-22')
     const base = { title: '', description: '', metric: { type: 'actionCount', action: 'notes.create' } as const }

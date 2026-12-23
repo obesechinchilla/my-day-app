@@ -17,7 +17,7 @@ export function WeekByModule({ events, today }: { events: XpEvent[]; today: Day 
       <h2 id="week-title" className="mb-2 text-xl font-bold">
         Esta semana
       </h2>
-      <div className="bg-surface rounded-card p-4">
+      <div className="bg-surface rounded-card max-w-md p-4">
         <div aria-hidden="true" className={`${dots} text-muted mb-1 ml-auto w-[11.5rem] max-w-full text-center text-xs font-semibold`}>
           {days.map((day) => (
             <span key={day} className={day === today ? 'text-ink font-extrabold' : ''}>

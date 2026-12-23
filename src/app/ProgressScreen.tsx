@@ -1,4 +1,4 @@
-import { achievementStatus, useProgress, type AchievementStatus } from '@/shared/gamification'
+import { achievementStatus, closestFirst, useProgress, type AchievementStatus } from '@/shared/gamification'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useToday } from '@/shared/lib/useToday'
 import { PageHeader, ProgressBar, TONES, TrophyIcon } from '@/shared/ui'
@@ -58,8 +58,7 @@ const NEXT = 3
 
 function Achievements({ items }: { items: AchievementStatus[] }) {
   const unlocked = items.filter((a) => a.unlocked)
-  // Closest to being earned first.
-  const locked = items.filter((a) => !a.unlocked).sort((a, b) => b.value / b.target - a.value / a.target)
+  const locked = closestFirst(items.filter((a) => !a.unlocked))
   const list = 'grid gap-2 sm:grid-cols-2'
   return (
     <section aria-labelledby="achievements-title">

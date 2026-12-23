@@ -164,6 +164,13 @@ export interface AchievementStatus extends Achievement {
   unlocked: boolean
 }
 
+/** The most advanced first and, among equals, the shortest. */
+export function closestFirst(items: AchievementStatus[]): AchievementStatus[] {
+  // Everybody starts at level 1: it is not an advance.
+  const done = ({ metric, value, target }: AchievementStatus) => (metric.type === 'level' ? (value - 1) / (target - 1) : value / target)
+  return [...items].sort((a, b) => done(b) - done(a) || a.target - b.target)
+}
+
 export function achievementStatus(achievements: Achievement[], progress: Progress): AchievementStatus[] {
   return achievements.map((a) => {
     const value = Math.min(metricValue(a.metric, progress), a.target)

@@ -18,13 +18,20 @@ describe('navigation', () => {
     render(<App />)
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     for (const m of MODULES) {
-      const link = within(nav).queryByRole('link', { name: m.shortName })
-      // Those that do not fit in the bar are in "Mais".
-      if (!link) await userEvent.click(within(nav).getByRole('button', { name: 'Mais' }))
-      await userEvent.click(link ?? within(nav).getByRole('link', { name: m.name }))
+      const link = within(nav).getByRole('link', { name: m.shortName })
+      await userEvent.click(link)
       // Loading may replace the heading.
       await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: m.name })).toBeVisible())
-      if (link) expect(link).toHaveAttribute('aria-current', 'page')
+      expect(link).toHaveAttribute('aria-current', 'page')
+    }
+  })
+  it('opens from "Mais" the modules that do not fit in the bar', async () => {
+    render(<App />)
+    for (const m of MODULES.slice(3)) {
+      await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Mais módulos' })).getByRole('link', { name: m.name }))
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: m.name })).toBeVisible())
+      expect(screen.queryByRole('dialog')).toBeNull()
     }
   })
   it('shows a way back from an unknown address', async () => {
