@@ -47,7 +47,7 @@ it('knows on which days a rule occurs', () => {
     weekdays: [0, 5],
     startDay: '2026-12-25',
     endDay: '2027-01-10',
-    skippedDays: ['2027-01-01'],
+    goalId: null, skippedDays: ['2027-01-01'],
     createdAt: '2026-12-22T12:00:00.000Z',
   }
   const found: string[] = []

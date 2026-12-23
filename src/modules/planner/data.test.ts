@@ -11,7 +11,7 @@ it('orders open tasks by time, then creation, with completed ones last', () => {
   const task = (title: string, time: string | null, minute: number, completedMinute?: number): Task => ({
     id: title,
     title,
-    repeatId: null,
+    repeatId: null, goalId: null,
     day: DAY,
     time,
     createdAt: `2026-12-22T10:0${minute}:00.000Z`,

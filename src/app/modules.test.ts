@@ -17,7 +17,7 @@ it.each(MODULES)('$id follows the contract', (m) => {
   for (const a of m.xpActions) {
     expect(a.moduleId).toBe(m.id)
     expect(a.id.startsWith(`${m.id}.`)).toBe(true)
-    expect(a.xp).toBeGreaterThan(0)
+    expect(a.xp).toBeGreaterThanOrEqual(0)
     expect(a.dailyLimit).toBeGreaterThan(0)
   }
   const actions = m.xpActions.map((a) => a.id)

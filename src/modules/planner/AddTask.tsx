@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react'
+import type { Goal } from '@/shared/db'
 import { today, type Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
 import { ClockIcon, IconButton, PlusIcon, RepeatIcon, showToast, TextField } from '@/shared/ui'
 import { addRepeat, addTask } from './data'
+import { GoalSelect } from './GoalSelect'
 import { firstDay, startText } from './repeats'
 import { WeekdayPicker } from './WeekdayPicker'
 
@@ -11,10 +13,11 @@ interface Draft {
   time: string
   /** Missing in drafts saved before tasks could repeat. */
   weekdays?: number[]
+  goalId?: string | null
 }
 const EMPTY: Draft = { title: '', time: '' }
 
-export function AddTask({ day }: { day: Day }) {
+export function AddTask({ day, goals }: { day: Day; goals: Goal[] }) {
   const [draft, setDraft, clearDraft] = useDraft<Draft>('planner.new', EMPTY)
   const [showTime, setShowTime] = useState(draft.time !== '')
   const weekdays = draft.weekdays ?? []
@@ -33,10 +36,12 @@ export function AddTask({ day }: { day: Day }) {
     setShowTime(false)
     setShowRepeat(false)
     const { title, time } = draft
+    // It may have been deleted or closed since it was chosen.
+    const goalId = goals.find((g) => g.id === draft.goalId)?.id ?? null
     try {
-      if (weekdays.length) await saveRepeat(title, time)
+      if (weekdays.length) await saveRepeat(title, time, goalId)
       else {
-        await addTask({ title, time, day })
+        await addTask({ title, time, day, goalId })
         // In a long list the new row is out of sight.
         showToast('Tarefa adicionada')
       }
@@ -48,10 +53,10 @@ export function AddTask({ day }: { day: Day }) {
     }
   }
 
-  async function saveRepeat(title: string, time: string) {
+  async function saveRepeat(title: string, time: string, goalId: string | null) {
     const now = today()
     const start = day < now ? now : day
-    await addRepeat({ title, time, day: start }, weekdays)
+    await addRepeat({ title, time, day: start, goalId }, weekdays)
     const first = firstDay(weekdays, start)
     // When the new task is not on this screen, say when it comes.
     showToast(first === day ? 'Tarefa adicionada' : startText(weekdays, first, now))
@@ -116,6 +121,11 @@ export function AddTask({ day }: { day: Day }) {
               setNeedsDay(false)
             }}
           />
+        </div>
+      )}
+      {goals.length > 0 && (draft.title.trim() !== '' || draft.goalId) && (
+        <div className="mt-3">
+          <GoalSelect label="Ligar a uma meta" none="Sem meta" goals={goals} value={draft.goalId ?? null} onChange={(goalId) => setDraft({ ...draft, goalId })} />
         </div>
       )}
     </form>

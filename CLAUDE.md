@@ -18,7 +18,7 @@ Não fazer ainda: login, servidor, sincronização entre aparelhos, notificaçõ
 
 | Módulo | Pasta | Versão mínima |
 |---|---|---|
-| Planejamento | `planner` | Tarefas do dia, com horário opcional; concluir; passar para amanhã |
+| Metas | `planner` | Tarefas do dia, com horário opcional; concluir; passar para amanhã. Metas de curto, médio e longo prazo com diário de avanços; a tarefa concluída conta como avanço da meta dela; até 3 em foco aparecem em "Hoje" |
 | Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente; água numa garrafa que enche até a meta |
 | Academia | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício |
 | Notas Fugazes | `notes` | Captura rápida com o texto em foco, título e tags opcionais; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |

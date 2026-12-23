@@ -19,7 +19,7 @@ export function PageHeader({ title, back, children }: PageHeaderProps) {
           <ChevronLeftIcon />
         </BackLink>
       )}
-      <h1 className="max-w-full min-w-min flex-1 text-3xl font-extrabold tracking-tight break-words">{title}</h1>
+      <h1 className="min-w-[min(100%,6rem)] flex-1 hyphens-auto text-3xl font-extrabold tracking-tight break-words">{title}</h1>
       {children}
     </header>
   )

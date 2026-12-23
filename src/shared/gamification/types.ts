@@ -5,6 +5,7 @@ export interface XpAction {
   moduleId: string
   /** Shown to the user, e.g. "Criar uma nota". */
   label: string
+  /** 0 for a milestone that only counts for achievements, e.g. reaching a goal: results give no XP. */
   xp: number
   /** How many times per day this action gives XP. Later ones are recorded with 0 XP. */
   dailyLimit: number

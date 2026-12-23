@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react'
-import type { Task, TaskRepeat } from '@/shared/db'
+import type { Goal, Task, TaskRepeat } from '@/shared/db'
 import type { Day } from '@/shared/lib/dates'
 import { useDraft } from '@/shared/lib/useDraft'
 import { Button, RepeatIcon, Sheet, showFailedSave, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
 import { deleteTask, startRepeating, stopRepeat, updateFromTask, updateTask, type TaskFields } from './data'
+import { GoalSelect } from './GoalSelect'
 import { movedText } from './movedText'
 import { repeatText, sameDays } from './repeats'
 import { WeekdayPicker } from './WeekdayPicker'
@@ -18,16 +19,19 @@ interface EditTaskProps {
   task: Task
   /** Rule of the task, if it is still going on. */
   repeat?: TaskRepeat
+  goals: Goal[]
   today: Day
   onClose: () => void
 }
 
-export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
+export function EditTask({ task, repeat, goals, today, onClose }: EditTaskProps) {
   // Only what was edited, so an old draft never reverts other changes to the task.
   const [draft, setDraft, clearDraft] = useDraft<Draft>(`planner.edit.${task.id}`, {})
   const [error, setError] = useState<string | null>(null)
   const [weekdaysError, setWeekdaysError] = useState(false)
-  const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time }
+  const fields = { title: draft.title ?? task.title, day: draft.day ?? task.day, time: draft.time ?? task.time, goalId: draft.goalId === undefined ? task.goalId : draft.goalId }
+  // One that ended stays while the task still has it.
+  const choices = goals.filter((g) => g.status === 'active' || g.id === task.goalId)
   const weekdays = draft.weekdays ?? repeat?.weekdays ?? []
   const next = Boolean(repeat && draft.next)
   const showWeekdays = repeat ? next : draft.weekdays !== undefined
@@ -36,6 +40,7 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
     fields.title !== task.title ||
     fields.day !== task.day ||
     (fields.time || null) !== task.time ||
+    fields.goalId !== task.goalId ||
     next ||
     (draft.weekdays !== undefined && !sameDays(draft.weekdays, repeat?.weekdays ?? []))
   /** A second tap before the panel closes must not run anything again. Released only to try again. */
@@ -134,6 +139,10 @@ export function EditTask({ task, repeat, today, onClose }: EditTaskProps) {
             onChange={(e) => setDraft({ ...draft, time: e.target.value })}
           />
         </div>
+
+        {choices.length > 0 && (
+          <GoalSelect label="Meta" none="Sem meta" goals={choices} value={fields.goalId} onChange={(goalId) => setDraft({ ...draft, goalId })} />
+        )}
 
         {repeat ? (
           <fieldset className="grid min-w-0 gap-2">

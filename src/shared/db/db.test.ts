@@ -12,7 +12,7 @@ const note = { ...oldNote, pinned: false, reviewedAt: null, secret: null }
 describe('backup', () => {
   it('exports and imports everything unchanged', async () => {
     await db.notes.add(note)
-    await db.tasks.add({ id: 't1', title: 'Pagar conta', day: '2026-12-22', time: null, completedAt: null, repeatId: null, createdAt: at })
+    await db.tasks.add({ id: 't1', title: 'Pagar conta', day: '2026-12-22', time: null, completedAt: null, repeatId: null, goalId: null, createdAt: at })
     const text = JSON.stringify(await createBackup())
     await db.notes.clear()
     await db.tasks.update('t1', { title: 'Outra' })
@@ -92,7 +92,7 @@ describe('migrations', () => {
     await old.table('meals').add(meal)
     old.close()
     const upgraded = new AppDatabase('migration-4')
-    expect(await upgraded.tasks.toArray()).toEqual([{ ...task, repeatId: null }])
+    expect(await upgraded.tasks.toArray()).toEqual([{ ...task, repeatId: null, goalId: null }])
     expect(await upgraded.meals.toArray()).toEqual([{ ...meal, batchId: null }])
     expect(await upgraded.recipes.count()).toBe(0)
     upgraded.close()
@@ -127,6 +127,29 @@ describe('migrations', () => {
     })
     expect(() => parseBackup(file({ workoutSessions: [null] }))).toThrow(BackupError)
     expect(() => parseBackup(file({ workoutPlans: [{ ...plan, exercises: 'x' }] }))).toThrow(BackupError)
+  })
+  it('keeps tasks from version 5, without a goal, and adds the goals', async () => {
+    const task = { id: 't1', title: 'Ler', day: '2026-12-22', time: null, completedAt: at, repeatId: 'r1', createdAt: at }
+    const repeat = { id: 'r1', title: 'Ler', time: null, weekdays: [1], startDay: '2026-12-22', endDay: null, skippedDays: [], createdAt: at }
+    const old = new AppDatabase('migration-6', MIGRATIONS.filter((m) => m.version <= 5))
+    await old.table('tasks').add(task)
+    await old.table('taskRepeats').add(repeat)
+    old.close()
+    const upgraded = new AppDatabase('migration-6')
+    expect(await upgraded.tasks.toArray()).toEqual([{ ...task, goalId: null }])
+    expect(await upgraded.taskRepeats.toArray()).toEqual([{ ...repeat, goalId: null }])
+    expect(await upgraded.goals.count()).toBe(0)
+    upgraded.close()
+    await Dexie.delete('migration-6')
+
+    const file = (version: number, tables: object) => JSON.stringify({ format: 'daily-app-backup', schemaVersion: version, tables })
+    expect(parseBackup(file(5, { tasks: [task], taskRepeats: [repeat] })).tables).toMatchObject({
+      tasks: [{ goalId: null }],
+      taskRepeats: [{ goalId: null }],
+      goals: [],
+      goalAdvances: [],
+    })
+    expect(() => parseBackup(file(6, { goals: [{ id: 'g', status: 'lost' }] }))).toThrow(BackupError)
   })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })

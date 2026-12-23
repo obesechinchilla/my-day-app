@@ -2,6 +2,8 @@ import Dexie, { type Table, type Transaction } from 'dexie'
 import { BASE_INDEXES, MIGRATIONS, type Dump, type Migration } from './migrations'
 import type {
   Batch,
+  Goal,
+  GoalAdvance,
   Meal,
   Note,
   Recipe,
@@ -37,6 +39,8 @@ async function upgrade(tx: Transaction, migration: Migration, migrations: Migrat
 export class AppDatabase extends Dexie {
   declare tasks: Table<Task, string>
   declare taskRepeats: Table<TaskRepeat, string>
+  declare goals: Table<Goal, string>
+  declare goalAdvances: Table<GoalAdvance, string>
   declare recipes: Table<Recipe, string>
   declare batches: Table<Batch, string>
   declare shoppingItems: Table<ShoppingItem, string>

@@ -89,7 +89,7 @@ export function ProgressScreen() {
                   <h3 className="flex-1">{m.name}</h3>
                   <span className="tabular-nums">{formatNumber(progress.xpByModule[m.id] ?? 0)} XP</span>
                 </div>
-                {m.xpActions.map((a) => (
+                {m.xpActions.filter((a) => a.xp > 0).map((a) => (
                   <p key={a.id} className="mt-1 text-sm">
                     {a.label}: {a.xp} XP, até {a.dailyLimit === 1 ? 'uma vez' : `${a.dailyLimit} vezes`} por dia
                   </p>

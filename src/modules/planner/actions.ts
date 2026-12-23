@@ -7,3 +7,19 @@ export const COMPLETE_TASK: XpAction = {
   xp: 10,
   dailyLimit: 6,
 }
+
+export const ADVANCE_GOAL: XpAction = {
+  id: 'planner.advance',
+  moduleId: 'planner',
+  label: 'Registrar um avanço',
+  xp: 5,
+  dailyLimit: 4,
+}
+
+export const ACHIEVE_GOAL: XpAction = {
+  id: 'planner.achieve',
+  moduleId: 'planner',
+  label: 'Conquistar uma meta',
+  xp: 0,
+  dailyLimit: 1,
+}

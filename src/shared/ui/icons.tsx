@@ -48,5 +48,6 @@ export const RepeatIcon = icon(<path d="M4 11a7 7 0 0 1 12-4.500L19 9M19 4v5h-5M
 export const ClockIcon = icon(<><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></>)
 export const ShareIcon = icon(<path d="M12 15V3.500M8 7l4-3.500L16 7M7 11H5v9h14v-9h-2" />)
 export const MoreIcon = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />)
+export const TargetIcon = icon(<path d="M12 3a9 9 0 1 0 9 9M12 7.500a4.500 4.500 0 1 0 4.500 4.500M12 12l8-8M17 4v3h3" />)
 export const PinIcon = icon(<path d="M9 4h6l-1 6 3 3H7l3-3ZM12 13v7" />)
 export const LockIcon = icon(<path d="M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3" />)

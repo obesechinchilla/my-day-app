@@ -46,11 +46,25 @@
   --animate-drop: drop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
   --animate-wave: wave 1600ms ease-out;
+  --animate-burst: burst 1100ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
   --animate-pour: pour 500ms ease-in both;
 
   @keyframes wave {
     from {
       transform: translateX(64px);
+    }
+  }
+  @keyframes burst {
+    from {
+      transform: rotate(var(--turn)) translateY(0) scale(0.4);
+      opacity: 1;
+    }
+    60% {
+      opacity: 1;
+    }
+    to {
+      transform: rotate(var(--turn)) translateY(-6rem) scale(1);
+      opacity: 0;
     }
   }
   @keyframes pour {

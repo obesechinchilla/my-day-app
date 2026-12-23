@@ -20,7 +20,7 @@ export default defineConfig({
         id: './',
         name: 'Meu dia',
         short_name: 'Meu dia',
-        description: 'Planejamento, calorias, academia e notas num só lugar.',
+        description: 'Metas, tarefas, calorias, academia e notas num só lugar.',
         lang: 'pt-BR',
         start_url: './',
         scope: './',

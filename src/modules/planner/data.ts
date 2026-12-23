@@ -11,14 +11,16 @@ export interface TaskFields {
   day: Day
   /** `HH:MM`; empty or null means no time. */
   time?: string | null
+  /** Null for no goal; missing leaves it as it is. */
+  goalId?: string | null
 }
 
-function clean({ title, day, time }: TaskFields) {
+function clean({ title, day, time, goalId }: TaskFields) {
   const trimmed = title.trim()
   if (!trimmed) throw new Error('A task needs a title')
   if (!isDay(day)) throw new Error(`Invalid day: ${day}`)
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(`Invalid time: ${time}`)
-  return { title: trimmed, day, time: time || null }
+  return { title: trimmed, day, time: time || null, ...(goalId === undefined ? {} : { goalId: goalId || null }) }
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -46,7 +48,7 @@ export function listOverdue(today: Day): Promise<Task[]> {
 }
 
 export async function addTask(fields: TaskFields): Promise<Task> {
-  const task: Task = { id: newId(), ...clean(fields), completedAt: null, repeatId: null, createdAt: nowIso() }
+  const task: Task = { id: newId(), goalId: null, ...clean(fields), completedAt: null, repeatId: null, createdAt: nowIso() }
   await db.tasks.add(task)
   return task
 }
@@ -143,6 +145,7 @@ async function missingOccurrences(repeats: TaskRepeat[], day: Day): Promise<Task
       time: r.time,
       completedAt: null,
       repeatId: r.id,
+      goalId: r.goalId,
       // The rule's own instant keeps the same order every day.
       createdAt: r.createdAt,
     }))
@@ -176,11 +179,11 @@ export async function createOccurrences(day: Day): Promise<void> {
 }
 
 function newRepeat(fields: TaskFields, weekdays: number[], skippedDays: Day[]): TaskRepeat {
-  const { title, time, day } = clean(fields)
+  const { day, ...shared } = clean(fields)
   return {
     id: newId(),
-    title,
-    time,
+    goalId: null,
+    ...shared,
     weekdays: cleanWeekdays(weekdays),
     startDay: day,
     endDay: null,
@@ -205,7 +208,7 @@ export function startRepeating(id: string, fields: TaskFields, weekdays: number[
     const task = await db.tasks.get(id)
     const current = task?.repeatId && (await db.taskRepeats.get(task.repeatId))
     if (!task || (current && current.endDay === null)) return
-    const repeat = newRepeat(fields, weekdays, [fields.day])
+    const repeat = newRepeat({ goalId: task.goalId, ...fields }, weekdays, [fields.day])
     await db.taskRepeats.add(repeat)
     await db.tasks.update(id, { ...clean(fields), repeatId: repeat.id })
   })
@@ -220,8 +223,8 @@ export function updateFromTask(id: string, fields: TaskFields, weekdays: number[
     const task = await db.tasks.get(id)
     const repeat = task?.repeatId && (await db.taskRepeats.get(task.repeatId))
     if (!task || !repeat) return
-    const { title, time, day } = clean(fields)
-    const next: TaskRepeat = { ...repeat, title, time, weekdays: cleanWeekdays(weekdays), skippedDays: [...repeat.skippedDays] }
+    const { day, ...shared } = clean(fields)
+    const next: TaskRepeat = { ...repeat, ...shared, weekdays: cleanWeekdays(weekdays), skippedDays: [...repeat.skippedDays] }
 
     // Days between today and this one keep the old rule.
     const now = today()
@@ -240,9 +243,9 @@ export function updateFromTask(id: string, fields: TaskFields, weekdays: number[
       // One that was moved by hand stays where it was put.
       const gone = t.day >= now && originDay(t) === t.day && !isOnWeekday(next.weekdays, t.day)
       if (gone) await db.tasks.delete(t.id)
-      else await db.tasks.update(t.id, { title, time })
+      else await db.tasks.update(t.id, shared)
     }
-    await db.tasks.update(id, { title, time, day })
+    await db.tasks.update(id, { ...shared, day })
   })
 }
 

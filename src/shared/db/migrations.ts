@@ -69,6 +69,16 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  // Goals, their advances, and the goal of each task.
+  {
+    version: 6,
+    indexes: { tasks: 'id, day, repeatId, goalId', goals: 'id', goalAdvances: 'id, goalId' },
+    migrate: (dump) => ({
+      ...dump,
+      tasks: (dump.tasks ?? []).map((task) => ({ ...(task as object), goalId: null })),
+      taskRepeats: (dump.taskRepeats ?? []).map((repeat) => ({ ...(repeat as object), goalId: null })),
+    }),
+  },
 ]
 
 export const schemaVersion = (migrations: Migration[] = MIGRATIONS) => migrations.at(-1)?.version ?? 1

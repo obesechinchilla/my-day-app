@@ -11,6 +11,8 @@ export interface Task {
   completedAt: string | null
   /** Rule that created the task; null for a single task. */
   repeatId: string | null
+  /** Goal it brings closer: once completed, it is one of its advances. */
+  goalId: string | null
   createdAt: string
 }
 
@@ -26,6 +28,37 @@ export interface TaskRepeat {
   endDay: Day | null
   /** Days whose task was deleted, so it is not created again. */
   skippedDays: Day[]
+  /** Goes to each task it creates. */
+  goalId: string | null
+  createdAt: string
+}
+
+export type GoalHorizon = 'short' | 'medium' | 'long'
+
+export interface Goal {
+  id: string
+  name: string
+  horizon: GoalHorizon
+  targetDay: Day | null
+  /** For goals that can be counted, e.g. 20 books. */
+  targetCount: number | null
+  /** Bigger goal it is part of, which has none above it. */
+  parentId: string | null
+  /** Shown on "Hoje". */
+  focused: boolean
+  status: 'active' | 'achieved' | 'setAside'
+  closedAt: string | null
+  createdAt: string
+}
+
+/** Something done for a goal. Completed tasks also count, but are not copied here. */
+export interface GoalAdvance {
+  id: string
+  goalId: string
+  text: string
+  /** How much it adds to the count of the goal. */
+  amount: number
+  day: Day
   createdAt: string
 }
 
@@ -207,6 +240,7 @@ const num: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 const instant: Check = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v))
 const id: Check = (v) => typeof v === 'string' && v.length > 0
+const oneOf = (...values: string[]): Check => (v) => values.includes(v as string)
 const nullable = (check: Check): Check => (v) => v === null || check(v)
 const list = (check: Check): Check => (v) => Array.isArray(v) && v.every(check)
 const macros: Check = (v) => shape({ carbs: num, protein: num, fat: num })(v)
@@ -226,7 +260,7 @@ export interface TableDef {
 
 export const TABLES = {
   tasks: {
-    indexes: 'id, day, repeatId',
+    indexes: 'id, day, repeatId, goalId',
     isValid: shape({
       id,
       title: str,
@@ -234,6 +268,7 @@ export const TABLES = {
       time: nullable(time),
       completedAt: nullable(instant),
       repeatId: nullable(str),
+      goalId: nullable(str),
       createdAt: instant,
     }),
   },
@@ -247,8 +282,28 @@ export const TABLES = {
       startDay: isDay,
       endDay: nullable(isDay),
       skippedDays: list(isDay),
+      goalId: nullable(str),
       createdAt: instant,
     }),
+  },
+  goals: {
+    indexes: 'id',
+    isValid: shape({
+      id,
+      name: str,
+      horizon: oneOf('short', 'medium', 'long'),
+      targetDay: nullable(isDay),
+      targetCount: nullable(num),
+      parentId: nullable(str),
+      focused: bool,
+      status: oneOf('active', 'achieved', 'setAside'),
+      closedAt: nullable(instant),
+      createdAt: instant,
+    }),
+  },
+  goalAdvances: {
+    indexes: 'id, goalId',
+    isValid: shape({ id, goalId: str, text: str, amount: num, day: isDay, createdAt: instant }),
   },
   meals: {
     indexes: 'id, day, createdAt, batchId',

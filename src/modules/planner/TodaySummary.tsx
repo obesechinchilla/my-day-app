@@ -3,6 +3,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { RepeatIcon, showToast } from '@/shared/ui'
 import { listOverdue, setTaskDone } from './data'
+import { FocusedGoals } from './FocusedGoals'
 import { repeatText } from './repeats'
 import { TaskCheck } from './TaskCheck'
 import { useDayPlan } from './useDayPlan'
@@ -10,6 +11,15 @@ import { useDayPlan } from './useDayPlan'
 const SHOWN = 3
 
 export function TodaySummary() {
+  return (
+    <>
+      <TodayTasks />
+      <FocusedGoals />
+    </>
+  )
+}
+
+function TodayTasks() {
   const today = useToday()
   const plan = useDayPlan(today, today)
   const overdue = useLiveQuery(() => listOverdue(today), today)
