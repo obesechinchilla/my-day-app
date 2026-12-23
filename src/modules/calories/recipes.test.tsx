@@ -5,7 +5,7 @@ import { db, type RecipeIngredient } from '@/shared/db'
 import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
-import { addMeal, deleteMeal, kcalByWeight, listMeals } from './data'
+import { addMeal, deleteMeal, kcalByWeight, listMeals, recentFoods } from './data'
 import {
   blankRecipe, deleteRecipe, draftPortion, eatFromBatch, eatFromRecipe, finishBatch, getRecipe, openBatches, portionOf, prepareBatch, repeatMeal, saveRecipe, searchRecipes, toRecipeDraft,
 } from './recipes'
@@ -351,4 +351,10 @@ it('says what was really eaten when the recipe changed after the portions were p
   const [meal] = await listMeals(DAY)
   expect(eaten).toMatchObject({ name: 'Frango com arroz', kcal: meal!.kcal, left: 3 })
   expect(meal!.name).toBe('Frango com arroz')
+})
+
+it('offers again an ingredient only used in a recipe, after the foods eaten', async () => {
+  await recipe()
+  await addMeal(DAY, { name: 'Arroz branco cru', kcal: 0, time: '', weight: { grams: 100, kcalPer100g: 360, macrosPer100g: null } })
+  expect(await recentFoods(10)).toMatchObject([{ name: 'Arroz branco cru', kcalPer100g: 360 }, { name: 'Peito de frango cru', kcalPer100g: 119 }])
 })

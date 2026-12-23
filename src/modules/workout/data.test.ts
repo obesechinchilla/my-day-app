@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { db, type SessionSet, type WorkoutSession } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
 import {
@@ -300,6 +300,8 @@ it('does not give the loads of an exercise to the one that took its place', asyn
     return id
   }
   expect(await idAfter('Cadeira extensora', true)).not.toBe('bench')
+  // The whole name typed by hand, with nothing left to choose.
+  expect(await idAfter('Agachamento livre')).not.toBe('bench')
   // A spelling corrected by hand and a more complete name are the same exercise.
   expect(await idAfter('Leg pres')).toBe('bench')
   expect(await idAfter('Leg press', true)).toBe('bench')
@@ -344,4 +346,21 @@ it('takes the rest of each exercise from the plan, and starts every set without 
   expect(saved.exercises[0]!.sets.map((s) => s.rir)).toEqual([2, null])
   await finishWorkout(session.id)
   expect((await startWorkout('R'))!.session.exercises[0]!.sets[0]!.rir).toBeNull()
+})
+
+it('moves an untouched workout to the day its first set is done, but not one already begun', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 20, 22) })
+  await savePlan(draft())
+  const { id } = await start()
+  const mark = (index: number) => updateSet(id, 'bench', index, { done: true })
+  vi.setSystemTime(new Date(2026, 11, 23, 23, 50))
+  // Changing the load is not training yet.
+  await updateSet(id, 'bench', 0, { load: 42 })
+  expect((await getSession(id))!.day).toBe('2026-12-20')
+  await mark(0)
+  expect(await getSession(id)).toMatchObject({ day: '2026-12-23', startedAt: new Date(2026, 11, 23, 23, 50).toISOString() })
+  vi.setSystemTime(new Date(2026, 11, 24, 0, 5))
+  await mark(1)
+  expect((await getSession(id))!.day).toBe('2026-12-23')
+  vi.useRealTimers()
 })

@@ -11,11 +11,21 @@ import { MealSheet } from './MealSheet'
 import { WaterQuickAdd } from './WaterQuickAdd'
 
 export function TodaySummary() {
+  /** Day the sheet was opened on: it stays the same past midnight. */
+  const [adding, setAdding] = useState<Day | null>(null)
+  return (
+    <>
+      <DaySummary onAdd={setAdding} />
+      {/* Outside of what loads again at midnight. */}
+      {adding && <MealSheet day={adding} onClose={() => setAdding(null)} />}
+    </>
+  )
+}
+
+function DaySummary({ onAdd }: { onAdd: (day: Day) => void }) {
   const today = useToday()
   const meals = useLiveQuery(() => listMeals(today), today)
   const goal = useLiveQuery(getGoal)
-  /** Day the sheet was opened on: it stays the same past midnight. */
-  const [adding, setAdding] = useState<Day | null>(null)
   if (!meals || goal === undefined) return null
   return (
     <div className="flex h-full flex-col justify-between gap-3">
@@ -27,7 +37,7 @@ export function TodaySummary() {
             aria-label="Registrar refeição"
             aria-haspopup="dialog"
             className="bg-calories-strong text-on-strong relative z-10 flex min-h-12 items-center gap-1 rounded-full px-4 font-semibold transition-transform active:scale-[0.96]"
-            onClick={() => setAdding(today)}
+            onClick={() => onAdd(today)}
           >
             <PlusIcon size={18} />
             Refeição
@@ -40,7 +50,6 @@ export function TodaySummary() {
         )}
       </div>
       <WaterQuickAdd day={today} />
-      {adding && <MealSheet day={adding} onClose={() => setAdding(null)} />}
     </div>
   )
 }

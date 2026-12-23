@@ -153,13 +153,20 @@ export interface Food {
   macrosPer100g: Macros | null
 }
 
-/** Foods already calculated by weight, latest first, with the last calories used for each name. */
+/** Foods already calculated by weight, latest first, with the last calories used for each name. Then the ones only used in recipes. */
 export async function recentFoods(limit: number): Promise<Food[]> {
   const rows = await db.meals.orderBy('createdAt').reverse().limit(FOOD_ROWS).toArray()
   const foods = new Map<string, Food>()
   for (const { name, weight } of rows) {
     const key = normalize(name)
     if (weight && !foods.has(key)) foods.set(key, { name, kcalPer100g: weight.kcalPer100g, macrosPer100g: weight.macrosPer100g })
+  }
+  const recipes = await db.recipes.toArray()
+  for (const { ingredients } of recipes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    for (const { name, kcalPer100g, macrosPer100g } of ingredients) {
+      const key = normalize(name)
+      if (key && !foods.has(key)) foods.set(key, { name, kcalPer100g, macrosPer100g })
+    }
   }
   return [...foods.values()].slice(0, limit)
 }

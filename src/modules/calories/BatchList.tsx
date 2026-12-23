@@ -1,6 +1,7 @@
 import type { Day } from '@/shared/lib/dates'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, CloseIcon, IconButton, showToast } from '@/shared/ui'
@@ -40,7 +41,14 @@ export function BatchList({ day, recipeId }: { day: Day; recipeId?: string }) {
                   {onDay(batch.day, today)}
                 </p>
               </div>
-              <IconButton label={`Tirar ${batch.name} da lista`} icon={CloseIcon} className="-mt-2 -mr-2" onClick={() => close(batch)} />
+              <IconButton
+                label={`Tirar ${batch.name} da lista`}
+                icon={CloseIcon}
+                className="-mt-2 -mr-2"
+                onClick={(e) => {
+                  if (!isTapOnNextRow(batch.id, e.currentTarget.closest('ul, ol'), e.timeStamp)) void close(batch)
+                }}
+              />
             </div>
             {!recipeId && (
               <Button variant="secondary" className="mt-3 w-full" aria-label={`Comi uma porção de ${batch.name}`} onClick={() => eat(batch, day)}>

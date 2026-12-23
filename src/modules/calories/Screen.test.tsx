@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
@@ -250,4 +250,18 @@ it('moves a meal to the day before, without moving its XP', async () => {
   expect(await listMeals(today())).toEqual([])
   expect(await listMeals(yesterday)).toMatchObject([{ name: 'Janta', kcal: 700 }])
   expect(await listEvents()).toEqual(events)
+})
+
+it('keeps the sheet opened from the summary when midnight passes', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 23, 50) })
+  render(<TodaySummary />)
+  await user.click(await button('Registrar refeição'))
+  const dialog = screen.getByRole('dialog')
+  vi.setSystemTime(new Date(2026, 11, 23, 0, 1))
+  act(() => void window.dispatchEvent(new Event('focus')))
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '300')
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  await user.click(await button('Salvar'))
+  await waitFor(async () => expect(await listMeals('2026-12-22')).toMatchObject([{ kcal: 300, time: '23:50' }]))
+  vi.useRealTimers()
 })

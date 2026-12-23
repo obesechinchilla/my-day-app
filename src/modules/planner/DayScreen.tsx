@@ -4,6 +4,7 @@ import { addDays, formatDay, isDay, type Day } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useToday } from '@/shared/lib/useToday'
 import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, RepeatIcon, showToast, TargetIcon } from '@/shared/ui'
 import { AddTask } from './AddTask'
@@ -41,7 +42,9 @@ function MoveButton({ task, day, today }: { task: Task; day: Day; today: Day }) 
     <button
       type="button"
       aria-label={`${label}: ${task.title}`}
-      onClick={() => move([task], to, today)}
+      onClick={(e) => {
+        if (!isTapOnNextRow(task.id, e.currentTarget.closest('ul, ol'), e.timeStamp)) void move([task], to, today)
+      }}
       className="text-planner-ink grid min-h-12 min-w-16 shrink-0 place-items-center content-center rounded-xl px-1 text-xs font-semibold"
     >
       <ArrowRightIcon size={20} />

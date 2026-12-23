@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { WaterEntry } from '@/shared/db'
 import type { Day } from '@/shared/lib/dates'
 import { formatNumber, plural } from '@/shared/lib/text'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, IconButton, PencilIcon, showToast, TrashIcon, WaterIcon } from '@/shared/ui'
 import { GoalSheet } from './GoalSheet'
@@ -80,7 +81,9 @@ export function WaterSection({ day }: { day: Day }) {
                   label={`Excluir ${formatWater(entry.ml)} das ${entry.time}`}
                   icon={TrashIcon}
                   className="-mr-2"
-                  onClick={() => remove(entry)}
+                  onClick={(e) => {
+                    if (!isTapOnNextRow(entry.id, e.currentTarget.closest('ul, ol'), e.timeStamp)) void remove(entry)
+                  }}
                 />
               </li>
             ))}

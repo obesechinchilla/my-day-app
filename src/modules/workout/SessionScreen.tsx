@@ -22,7 +22,8 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   const rest = useRest(session.id)
   const inProgress = session.finishedAt === null
   useEffect(() => keepPlace(`/academia/treino/${session.id}`, inProgress), [session.id, inProgress])
-  const status = inProgress ? 'Em andamento' : formatDay(session.day, today)
+  const day = formatDay(session.day, today)
+  const status = !inProgress ? day : session.day === today ? 'Em andamento' : `Em andamento desde ${day.toLowerCase()}`
 
   /** Runs inside the tap. After the last set of the workout there is nothing to rest for. */
   function handleMarked(setId: string, done: boolean, restSeconds: number | null) {

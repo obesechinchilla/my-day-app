@@ -152,13 +152,16 @@ const mainWords = (name: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 3 && !EQUIPMENT.has(word))
 
+/** Two names of the list are always two exercises, chosen or typed. */
+export const areTwoListed = (a: string, b: string): boolean => normalize(a) !== normalize(b) && LISTED.has(normalize(a)) && LISTED.has(normalize(b))
+
 /**
  * Whether a name chosen from the suggestions is only a better spelling of the old one ("Leg press 45", "Supno reto").
  * Two different names of the list are always two exercises, even "Prancha" and "Prancha lateral".
  */
 export function isSameExercise(before: string, after: string): boolean {
   if (normalize(before) === normalize(after)) return true
-  if (LISTED.has(normalize(before)) && LISTED.has(normalize(after))) return false
+  if (areTwoListed(before, after)) return false
   // The start of the word forgives most typing mistakes. In doubt, the history stays.
   return mainWords(before).some((a) => mainWords(after).some((b) => a.slice(0, 3) === b.slice(0, 3)))
 }

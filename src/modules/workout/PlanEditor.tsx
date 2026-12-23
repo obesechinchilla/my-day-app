@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { WorkoutPlan } from '@/shared/db'
 import { navigate } from '@/shared/lib/router'
 import { useDraft } from '@/shared/lib/useDraft'
+import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, ChevronLeftIcon, clearToasts, IconButton, PageHeader, PlusIcon, showToast, TextField, TrashIcon } from '@/shared/ui'
 import {
@@ -223,7 +224,14 @@ function ExerciseFields({ exercise, saved, known, index, isLast, errors, autoFoc
             disabled={isLast}
             onClick={() => onMove(1)}
           />
-          <IconButton label={`Remover ${position}`} icon={TrashIcon} className="-mr-2" onClick={onRemove} />
+          <IconButton
+            label={`Remover ${position}`}
+            icon={TrashIcon}
+            className="-mr-2"
+            onClick={(e) => {
+              if (!isTapOnNextRow(exercise.id, e.currentTarget.closest('ul, ol'), e.timeStamp)) onRemove()
+            }}
+          />
         </div>
         <ExerciseNameField
           value={exercise.name}

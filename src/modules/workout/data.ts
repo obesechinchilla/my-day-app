@@ -5,7 +5,7 @@ import { nowIso, today, type Day } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { formatNumber, normalize, parseDecimal, plural } from '@/shared/lib/text'
 import { LOG_WORKOUT } from './actions'
-import { isSameExercise } from './exercises'
+import { areTwoListed, isSameExercise } from './exercises'
 import { clampRest } from './rest'
 
 const MAX_SETS = 20
@@ -175,8 +175,8 @@ export async function savePlan(draft: PlanDraft): Promise<PlanErrors | null> {
     const saved = await db.workoutPlans.get(draft.id)
     const picked = new Set(draft.exercises.filter((e) => e.picked).map((e) => e.id))
     const isSwapped = (e: { id: string; name: string }) => {
-      const before = picked.has(e.id) && saved?.exercises.find((old) => old.id === e.id)
-      return before && !isSameExercise(before.name, e.name)
+      const before = saved?.exercises.find((old) => old.id === e.id)
+      return before && (areTwoListed(before.name, e.name) || (picked.has(e.id) && !isSameExercise(before.name, e.name)))
     }
     await db.workoutPlans.put({
       id: draft.id,
@@ -322,6 +322,11 @@ export async function updateSet(
     if (!set) return
     refused = patch.done === false && isLastDone(session, set)
     if (refused) return
+    // Opened on another day and left untouched: the workout is the one of today.
+    if (patch.done && session.finishedAt === null && session.day !== today() && countDone(session) === 0) {
+      session.day = today()
+      session.startedAt = nowIso()
+    }
     Object.assign(set, patch)
     if (!set.done || loadBefore === undefined) return
     for (const next of sets.slice(index + 1)) if (!next.done && next.load === loadBefore) next.load = set.load

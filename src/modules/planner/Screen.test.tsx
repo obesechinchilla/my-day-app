@@ -233,3 +233,15 @@ it('completes and edits a task of an earlier day right there', async () => {
   expect(await screen.findByRole('checkbox', { name: 'Concluir Trocar a lâmpada' })).toBeVisible()
   expect(await listEvents()).toEqual([])
 })
+
+it('moves only one task with a double tap', async () => {
+  for (const title of ['Um', 'Dois']) await addTask({ title, day: today() })
+  render(<Planner />)
+  const first = () => screen.getAllByRole('button', { name: /^Passar para amanhã/ })[0]!
+  await screen.findByRole('button', { name: 'Passar para amanhã: Dois' })
+  fireEvent.click(first())
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^Passar para amanhã/ })).toHaveLength(1))
+  fireEvent.click(first())
+  await new Promise((r) => setTimeout(r, 50))
+  expect(await listTasks(today())).toHaveLength(1)
+})

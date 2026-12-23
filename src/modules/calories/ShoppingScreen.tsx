@@ -107,7 +107,9 @@ function ShoppingRow({ item }: { item: ShoppingItem }) {
         label={`Excluir ${item.name}`}
         icon={TrashIcon}
         className="text-muted mr-1"
-        onClick={remove}
+        onClick={(e) => {
+          if (!isTapOnNextRow(item.id, e.currentTarget.closest('ul, ol'), e.timeStamp)) void remove()
+        }}
       />
     </li>
   )
