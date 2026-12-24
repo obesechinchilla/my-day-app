@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { db, type Task } from '@/shared/db'
 import { listEvents } from '@/shared/gamification'
-import { addTask, deleteTask, listOverdue, listTasks, moveTasks, setTaskDone, sortTasks, updateTask } from './data'
+import { addTask, deleteTask, addRepeat, createOccurrences, listOverdue, listTasks, listUpcoming, moveTasks, setTaskDone, sortTasks, updateTask } from './data'
 
 const DAY = '2026-12-22'
 const titles = (tasks: Task[]) => tasks.map((t) => t.title)
@@ -104,4 +104,21 @@ it('offers one undo for a second tap on delete', async () => {
   const { id } = await addTask({ title: 'Uma vez', time: '', day: '2026-01-10' })
   expect(await deleteTask(id)).not.toBeNull()
   expect(await deleteTask(id)).toBeNull()
+})
+
+it('lists what was left for later by day and time, without what repeats by itself', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 22, 9), toFake: ['Date'] })
+  await addTask({ title: 'today', day: DAY })
+  await addTask({ title: 'far', day: '2027-01-15' })
+  await addTask({ title: 'untimed', day: '2026-12-23' })
+  await addTask({ title: 'timed', day: '2026-12-23', time: '15:00' })
+  await setTaskDone((await addTask({ title: 'done', day: '2026-12-23' })).id, true)
+  await addRepeat({ title: 'repeats', day: DAY }, [0, 1, 2, 3, 4, 5, 6])
+  await createOccurrences(DAY)
+  await createOccurrences('2026-12-23')
+  expect(titles(await listUpcoming(DAY))).toEqual(['timed', 'untimed', 'far'])
+  // Moved by hand, it no longer comes by itself.
+  const mine = (await listTasks(DAY)).find((t) => t.title === 'repeats')!
+  await moveTasks([mine.id], '2026-12-30')
+  expect(titles(await listUpcoming(DAY))).toEqual(['timed', 'untimed', 'repeats', 'far'])
 })

@@ -8,7 +8,7 @@ import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useToday } from '@/shared/lib/useToday'
 import { ArrowRightIcon, BackToToday, Button, DaySwitcher, EmptyState, PageHeader, RepeatIcon, showToast, TargetIcon } from '@/shared/ui'
 import { AddTask } from './AddTask'
-import { listOverdue, moveTasks, setTaskDone } from './data'
+import { listOverdue, listUpcoming, moveTasks, setTaskDone } from './data'
 import { EditTask } from './EditTask'
 import { listGoals } from './goals'
 import { movedText } from './movedText'
@@ -36,8 +36,9 @@ async function move(tasks: Task[], to: Day, today: Day) {
   showToast(text, { undo })
 }
 
-function MoveButton({ task, day, today }: { task: Task; day: Day; today: Day }) {
-  const { to, label, short } = quickMove(day, today)
+/** Where the task goes depends on `day`, the one on screen. With `toToday`, always there. */
+function MoveButton({ task, day, today, toToday }: { task: Task; day: Day; today: Day; toToday?: boolean }) {
+  const { to, label, short } = toToday ? { to: today, label: 'Trazer para hoje', short: 'Hoje' } : quickMove(day, today)
   return (
     <button
       type="button"
@@ -86,6 +87,48 @@ function OverdueBlock({ today, onEdit }: { today: Day; onEdit: (task: Task) => v
       {overdue.length > 1 && (
         <Button variant="secondary" onClick={() => move(overdue, today, today)} className="mt-2 ml-3 px-4">
           Trazer todas para hoje
+        </Button>
+      )}
+    </section>
+  )
+}
+
+const UPCOMING_SHOWN = 5
+
+/** What was left for later, so it does not have to be looked for day by day. */
+function UpcomingBlock({ today, onEdit }: { today: Day; onEdit: (task: Task) => void }) {
+  const upcoming = useLiveQuery(() => listUpcoming(today), today)
+  const [all, setAll] = useState(false)
+  if (!upcoming?.length) return null
+  const more = all ? 0 : upcoming.length - UPCOMING_SHOWN
+  return (
+    <section aria-labelledby="upcoming" className="mt-6">
+      <h2 id="upcoming" className="text-muted mb-2 px-1 text-sm font-bold">
+        Próximos dias
+      </h2>
+      <ul className={LIST}>
+        {(all ? upcoming : upcoming.slice(0, UPCOMING_SHOWN)).map((task) => {
+          const when = [formatDay(task.day, today), task.time].filter(Boolean).join(', ')
+          return (
+            <li key={task.id} className="flex items-center pr-1 pl-4">
+              <button
+                type="button"
+                aria-label={`Editar ${task.title}, ${when}`}
+                aria-haspopup="dialog"
+                onClick={() => onEdit(task)}
+                className="min-h-14 min-w-0 flex-1 py-2 text-left"
+              >
+                <span className="block font-medium break-words">{task.title}</span>
+                <span className="text-planner-ink block text-sm font-semibold tabular-nums first-letter:uppercase">{when}</span>
+              </button>
+              <MoveButton task={task} day={task.day} today={today} toToday />
+            </li>
+          )
+        })}
+      </ul>
+      {more > 0 && (
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => setAll(true)}>
+          Ver mais {plural(more, 'tarefa', 'tarefas')}
         </Button>
       )}
     </section>
@@ -162,7 +205,7 @@ export function DayScreen({ asked }: { asked?: string }) {
       </PageHeader>
       <Tabs current="day" />
       <DaySwitcher day={day} today={today} onChange={goTo} />
-      <AddTask day={day} goals={goals.filter((g) => g.status === 'active')} />
+      <AddTask day={day} goals={goals.filter((g) => g.status === 'active')} choosesDay={day === today} />
       {day === today && <OverdueBlock today={today} onEdit={(task) => setEditing({ task, repeat: repeatOf(task) })} />}
 
       {tasks?.length === 0 && (
@@ -201,6 +244,8 @@ export function DayScreen({ asked }: { asked?: string }) {
           </ul>
         </section>
       )}
+
+      {day === today && <UpcomingBlock today={today} onEdit={(task) => setEditing({ task, repeat: repeatOf(task) })} />}
 
       {editing && <EditTask {...editing} goals={goals} today={today} onClose={() => setEditing(null)} />}
     </div>

@@ -47,6 +47,15 @@ export function listOverdue(today: Day): Promise<Task[]> {
   return db.tasks.where('day').below(today).filter((t) => !t.completedAt && originDay(t) !== t.day).toArray()
 }
 
+/**
+ * Open tasks from days after `today`, soonest first. Occurrences on the day of their rule are left out, as in
+ * `listOverdue`: they come by themselves, and only the days already looked at have them.
+ */
+export async function listUpcoming(today: Day): Promise<Task[]> {
+  const tasks = await db.tasks.where('day').above(today).filter((t) => !t.completedAt && originDay(t) !== t.day).toArray()
+  return sortTasks(tasks).sort((a, b) => compare(a.day, b.day))
+}
+
 export async function addTask(fields: TaskFields): Promise<Task> {
   const task: Task = { id: newId(), goalId: null, ...clean(fields), completedAt: null, repeatId: null, createdAt: nowIso() }
   await db.tasks.add(task)

@@ -29,8 +29,8 @@ export function TodaySummary() {
 function NewTask({ day, onClose }: { day: Day; onClose: () => void }) {
   const goals = useLiveQuery(listGoals)?.map((v) => v.goal) ?? []
   return (
-    <Sheet title="Tarefa para hoje" onClose={onClose}>
-      <AddTask day={day} goals={goals.filter((g) => g.status === 'active')} onAdded={onClose} />
+    <Sheet title="Adicionar tarefa" onClose={onClose}>
+      <AddTask day={day} goals={goals.filter((g) => g.status === 'active')} choosesDay onAdded={onClose} />
     </Sheet>
   )
 }
@@ -47,7 +47,7 @@ function TodayTasks({ onAdd }: { onAdd: (day: Day) => void }) {
   const add = (
     <button
       type="button"
-      aria-label="Adicionar tarefa para hoje"
+      aria-label="Adicionar tarefa"
       aria-haspopup="dialog"
       className="bg-planner-strong text-on-strong relative z-10 flex min-h-12 shrink-0 items-center gap-1 rounded-full px-4 font-semibold transition-transform active:scale-[0.96]"
       onClick={() => onAdd(today)}

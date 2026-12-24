@@ -249,10 +249,90 @@ it('moves only one task with a double tap', async () => {
 it('adds a task for today from the summary', async () => {
   const user = userEvent.setup()
   render(<TodaySummary />)
-  await user.click(await screen.findByRole('button', { name: 'Adicionar tarefa para hoje' }))
+  await user.click(await screen.findByRole('button', { name: 'Adicionar tarefa' }))
   expect(screen.getByLabelText('Nova tarefa')).toHaveFocus()
   await user.keyboard('Comprar pão{Enter}')
   expect(await screen.findByRole('checkbox', { name: 'Concluir Comprar pão' })).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(await listTasks(today())).toHaveLength(1)
+})
+
+it('adds for tomorrow from the summary, and goes back to today for the next one', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <TodaySummary />
+      <ToastHost />
+    </>,
+  )
+  const add = async () => user.click(await screen.findByRole('button', { name: 'Adicionar tarefa' }))
+  await add()
+  expect(screen.queryByRole('group', { name: 'Dia da tarefa' })).toBeNull()
+  await user.keyboard('Comprar pão')
+  expect(screen.getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'Amanhã' }))
+  await user.type(screen.getByLabelText('Nova tarefa'), '{Enter}')
+  expect(await screen.findByText('Tarefa adicionada para amanhã')).toBeVisible()
+  expect(await listTasks(today())).toEqual([])
+  expect((await listTasks(addDays(today(), 1))).map((t) => t.title)).toEqual(['Comprar pão'])
+  await add()
+  await user.keyboard('x')
+  expect(screen.getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('adds for another day, which then shows in the next days', async () => {
+  const user = userEvent.setup()
+  const later = addDays(today(), 22)
+  render(<Planner />)
+  await user.type(screen.getByLabelText('Nova tarefa'), 'Dentista')
+  await user.click(screen.getByRole('button', { name: 'Outro dia' }))
+  const field = screen.getByLabelText('Data')
+  expect(field).toHaveFocus()
+  fireEvent.change(field, { target: { value: '' } })
+  fireEvent.submit(field)
+  expect(await screen.findByText('Escolha hoje ou um dia à frente.')).toBeVisible()
+  fireEvent.change(field, { target: { value: later } })
+  await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
+  const block = await screen.findByRole('region', { name: 'Próximos dias' })
+  expect(within(block).getByRole('button', { name: /^Editar Dentista, / })).toBeVisible()
+  expect(screen.queryByLabelText('Data')).toBeNull()
+
+  await user.click(within(block).getByRole('button', { name: 'Trazer para hoje: Dentista' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Próximos dias' })).toBeNull())
+  expect(await listTasks(today())).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+  await waitFor(async () => expect(await listTasks(later)).toHaveLength(1))
+})
+
+it('never adds to a day that is over because of an old draft, and keeps a day still to come', async () => {
+  const draft = (day: string) => localStorage.setItem('draft:planner.new', JSON.stringify({ title: 'Ler', time: '', day }))
+  draft(addDays(today(), -2))
+  const old = render(<Planner />)
+  expect(screen.getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true')
+  old.unmount()
+  draft(addDays(today(), 9))
+  render(<Planner />)
+  expect(screen.getByLabelText('Data')).toHaveValue(addDays(today(), 9))
+})
+
+it('adds to the day on screen when it is not today', async () => {
+  const user = userEvent.setup()
+  const friday = addDays(today(), 4)
+  window.location.hash = `/planejamento/${friday}`
+  render(<Planner />)
+  await user.type(screen.getByLabelText('Nova tarefa'), 'Ler')
+  expect(screen.queryByRole('group', { name: 'Dia da tarefa' })).toBeNull()
+  await user.keyboard('{Enter}')
+  await waitFor(async () => expect(await listTasks(friday)).toHaveLength(1))
+})
+
+it('starts a repeating task on the chosen day', async () => {
+  const user = userEvent.setup()
+  render(<Planner />)
+  await user.type(screen.getByLabelText('Nova tarefa'), 'Correr')
+  await user.click(screen.getByRole('button', { name: 'Amanhã' }))
+  await user.click(screen.getByRole('button', { name: 'Repetir' }))
+  await user.click(screen.getByRole('button', { name: 'Todo dia' }))
+  await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
+  expect(await screen.findByText('Repete todo dia, a partir de amanhã')).toBeVisible()
 })
