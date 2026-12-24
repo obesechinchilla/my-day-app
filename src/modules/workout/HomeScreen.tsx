@@ -102,7 +102,8 @@ function PlanCard({ plan, last }: { plan: WorkoutPlan; last?: WorkoutSession }) 
   async function start() {
     const started = await startWorkout(plan.id)
     if (!started) return
-    if (!started.isNew) showToast('Este treino já estava em andamento')
+    const { planId, planName } = started.session
+    if (!started.isNew) showToast(planId === plan.id ? 'Este treino já estava em andamento' : `${planName} ainda está em andamento. Conclua ou descarte antes.`)
     navigate(`/academia/treino/${started.session.id}`)
   }
 

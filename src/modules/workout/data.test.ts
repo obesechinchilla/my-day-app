@@ -110,10 +110,15 @@ it('finds the previous performance only in earlier finished workouts with done s
 it('keeps a single workout in progress', async () => {
   await savePlan(draft())
   await savePlan(draft({ id: 'B', name: 'Treino B' }))
-  const [a, b] = await Promise.all([startWorkout('A'), startWorkout('B')])
-  expect(b!.session.id).toBe(a!.session.id)
-  expect([a!.isNew, b!.isNew]).toEqual([true, false])
+  const [a, again] = await Promise.all([startWorkout('A'), startWorkout('A')])
+  expect(again!.session.id).toBe(a!.session.id)
+  expect([a!.isNew, again!.isNew]).toEqual([true, false])
+  // Opened by mistake, with nothing done: it does not get in the way of another plan.
+  const b = (await startWorkout('B'))!
+  expect(b).toMatchObject({ isNew: true, session: { planId: 'B' } })
   expect(await listSessions()).toHaveLength(1)
+  await updateSet(b.session.id, 'bench', 0, { done: true })
+  expect(await startWorkout('A')).toMatchObject({ isNew: false, session: { planId: 'B' } })
 })
 
 it('does not lose concurrent changes to sets', async () => {
@@ -362,5 +367,16 @@ it('moves an untouched workout to the day its first set is done, but not one alr
   vi.setSystemTime(new Date(2026, 11, 24, 0, 5))
   await mark(1)
   expect((await getSession(id))!.day).toBe('2026-12-23')
+  vi.useRealTimers()
+})
+
+it('gives the XP of a workout finished late to the day trained', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 23, 50) })
+  await savePlan(draft())
+  const { id } = await start()
+  await updateSet(id, 'bench', 0, { done: true })
+  vi.setSystemTime(new Date(2026, 11, 23, 0, 20))
+  await finishWorkout(id)
+  expect((await listEvents()).map((e) => e.day)).toEqual(['2026-12-22'])
   vi.useRealTimers()
 })

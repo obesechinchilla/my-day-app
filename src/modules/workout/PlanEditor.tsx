@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { WorkoutPlan } from '@/shared/db'
-import { navigate } from '@/shared/lib/router'
+import { leaveTo } from '@/shared/lib/router'
 import { useDraft } from '@/shared/lib/useDraft'
 import { isTapOnNextRow } from '@/shared/lib/tapGuard'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -90,14 +90,14 @@ export function PlanEditor({ plan }: { plan?: WorkoutPlan }) {
       // An earlier undo would write this plan back as a draft.
       clearToasts()
       showToast('Ficha salva')
-      navigate('/academia', { replace: true })
+      leaveTo('/academia')
     } finally {
       saving.current = false
     }
   }
 
   async function removePlan(id: string) {
-    navigate('/academia', { replace: true })
+    leaveTo('/academia')
     const undo = await deletePlan(id)
     if (!undo) return
     clearDraft(initial)

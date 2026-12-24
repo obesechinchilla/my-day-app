@@ -285,12 +285,12 @@ export function buildSession(plan: WorkoutPlan, previous: Map<string, SessionSet
   }
 }
 
-/** Starts a workout, or returns the one already in progress. Null when the plan no longer exists. */
+/** Starts a workout, or returns the one already in progress. One of another plan with nothing done gives way. Null when the plan no longer exists. */
 export async function startWorkout(planId: string): Promise<{ session: WorkoutSession; isNew: boolean } | null> {
   return db.transaction('rw', db.workoutPlans, db.workoutSessions, async () => {
     const active = await findActive()
-    if (active) return { session: active, isNew: false }
     const plan = await getPlan(planId)
+    if (active && (!plan || active.planId === planId || !(await makeRoomFor(planId)))) return { session: active, isNew: false }
     if (!plan) return null
     const session = buildSession(plan, await previousSets(plan.exercises))
     await db.workoutSessions.add(session)
@@ -380,7 +380,8 @@ export async function finishWorkout(id: string): Promise<boolean> {
     const session = await getSession(id)
     if (!session || countDone(session) === 0) return false
     if (session.finishedAt === null) await db.workoutSessions.update(id, { finishedAt: nowIso() })
-    await recordAction(LOG_WORKOUT, id)
+    // Finished late, or past midnight: the XP is of the day trained.
+    await recordAction(LOG_WORKOUT, id, session.day)
     return true
   })
 }

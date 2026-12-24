@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SessionExercise, WorkoutSession } from '@/shared/db'
 import { formatDay } from '@/shared/lib/dates'
 import { keepPlace } from '@/shared/lib/keepPlace'
-import { navigate } from '@/shared/lib/router'
+import { leaveTo } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useScreenOn } from '@/shared/lib/useScreenOn'
@@ -48,12 +48,12 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
     const text = done < total ? `Treino concluído, ${done} de ${plural(total, 'série marcada', 'séries marcadas')}` : 'Treino concluído'
     offerWaiting()
     showToast(text, { undo: () => bringBack(session.id, () => reopenWorkout(session.id)) })
-    navigate('/academia', { replace: true })
+    leaveTo('/academia')
   }
 
   async function remove() {
     if (inProgress) rest.set(null)
-    navigate('/academia', { replace: true })
+    leaveTo('/academia')
     const undo = await deleteSession(session.id)
     if (!undo) return
     if (inProgress) offerWaiting()
