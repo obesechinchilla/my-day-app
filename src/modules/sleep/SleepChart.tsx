@@ -30,8 +30,8 @@ export function SleepChart({ points, height = 200 }: { points: Point[]; height?:
   /** Room for half of the first label, clear of the hours. */
   const start = LEFT + (isWeek ? 22 : 8)
   const x = (index: number) => start + (index * (WIDTH - start - RIGHT)) / Math.max(1, points.length - 1)
-  /** In a valley the lines come from above, so the label goes below. */
-  const isValley = (i: number) => [known[i - 1], known[i + 1]].some((p) => p && p.minutes > known[i]!.minutes) && ![known[i - 1], known[i + 1]].some((p) => p && p.minutes < known[i]!.minutes)
+  /** In a valley the lines come from above, so the label goes below, unless it would cover the letters of the days. */
+  const isValley = (i: number) => y(known[i]!.minutes) + 21 < height - BOTTOM && [known[i - 1], known[i + 1]].some((p) => p && p.minutes > known[i]!.minutes) && ![known[i - 1], known[i + 1]].some((p) => p && p.minutes < known[i]!.minutes)
   /** Counted from today, so the last day always has its label. */
   const labelEvery = isWeek ? 1 : Math.ceil(points.length / 5)
   const latest = known.at(-1)!

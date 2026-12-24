@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { Night } from '@/shared/db'
-import { formatDay, isDay, today, type Day } from '@/shared/lib/dates'
+import { formatDay, isDay, nowTime, today, type Day } from '@/shared/lib/dates'
 import { formatMinutes } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { Button, Sheet, showFailedSave, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
@@ -56,6 +56,10 @@ export function NightSheet({ night, last, onClose }: NightSheetProps) {
     const found: typeof errors = {}
     if (!isDay(fields.day) || fields.day > now) found.day = 'Escolha hoje ou um dia que já passou.'
     if (minutes === null) found.wakeTime = 'Preencha os dois horários, diferentes um do outro.'
+    // Before sleeping, at 00:30, the usual times would be saved as a night that did not happen yet.
+    else if (isChanged || !night) {
+      if (fields.day === now && fields.wakeTime > nowTime()) found.wakeTime = 'Hoje ainda não chegou neste horário. Se foi outra noite, mude o dia.'
+    }
     setErrors(found)
     if (found.day || found.wakeTime) return
     void once(async () => {

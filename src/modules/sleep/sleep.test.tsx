@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { computeProgress, listEvents } from '@/shared/gamification'
-import { addDays, today } from '@/shared/lib/dates'
+import { addDays, dayToDate, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
 import { addNight, average, averageTime, deleteNight, lastDays, listNights, minutesAsleep, updateNight } from './data'
 import { Screen } from './Screen'
@@ -11,6 +11,9 @@ import { TodayPrompt } from './TodayPrompt'
 import { TodaySummary } from './TodaySummary'
 
 const DAY = today()
+// A night of today can only be registered after waking up.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: dayToDate(DAY).setHours(12) }))
+afterEach(() => vi.useRealTimers())
 const night = (day = DAY, bedTime = '23:00', wakeTime = '07:00') => ({ day, bedTime, wakeTime })
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
 
@@ -140,4 +143,16 @@ it('keeps what was typed when midnight passes', async () => {
   await userEvent.click(await button('Salvar'))
   await waitFor(async () => expect(await listNights()).toMatchObject([night('2026-12-22', '01:15', '09:00')]))
   vi.useRealTimers()
+})
+
+it('does not register a night that did not happen yet', async () => {
+  vi.setSystemTime(dayToDate(DAY).setHours(0, 30))
+  render(<Screen />)
+  await userEvent.click(await button('Registrar noite'))
+  await userEvent.click(await button('Salvar'))
+  expect(await screen.findByText(/^Hoje ainda não chegou neste horário/)).toBeVisible()
+  expect(await listNights()).toEqual([])
+  fireEvent.change(screen.getByLabelText('Dia em que acordei'), { target: { value: addDays(DAY, -1) } })
+  await userEvent.click(await button('Salvar'))
+  await waitFor(async () => expect(await listNights()).toMatchObject([night(addDays(DAY, -1))]))
 })
