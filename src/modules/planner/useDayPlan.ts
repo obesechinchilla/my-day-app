@@ -5,8 +5,8 @@ import { showToast } from '@/shared/ui'
 import { createOccurrences, getDayPlan } from './data'
 
 /** Tasks of a day, creating its repeating ones when needed. Undefined while there is nothing to show yet. */
-export function useDayPlan(day: Day, today: Day) {
-  const plan = useLiveQuery(() => getDayPlan(day, today), `${day} ${today}`)
+export function useDayPlan(day: Day) {
+  const plan = useLiveQuery(() => getDayPlan(day), day)
   useEffect(() => {
     if (!plan?.incomplete) return
     createOccurrences(day).catch(() => showToast('Não foi possível criar as tarefas que se repetem.'))

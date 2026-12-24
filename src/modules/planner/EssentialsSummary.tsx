@@ -5,10 +5,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useHour, useToday } from '@/shared/lib/useToday'
 import { CheckIcon, PlusIcon } from '@/shared/ui'
 import { EssentialSheet } from './EssentialSheet'
-import { listEssentials, setEssentialDone } from './essentials'
-
-/** Until this hour, the day before is still going on for who did not sleep yet. */
-const NIGHT_UNTIL = 4
+import { listEssentials, NIGHT_UNTIL, setEssentialDone } from './essentials'
 
 /** The habits of the day, to mark right on "Hoje". They keep their places: a second tap undoes the first. */
 export function EssentialsSummary() {

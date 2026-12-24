@@ -180,7 +180,7 @@ const LIST = 'bg-surface rounded-card divide-line divide-y'
 export function DayScreen({ asked }: { asked?: string }) {
   const today = useToday()
   const day = isDay(asked) ? asked : today
-  const { tasks, repeats } = useDayPlan(day, today) ?? {}
+  const { tasks, repeats } = useDayPlan(day) ?? {}
   const [editing, setEditing] = useState<{ task: Task; repeat?: TaskRepeat } | null>(null)
 
   const goals = useLiveQuery(listGoals)?.map((v) => v.goal) ?? []

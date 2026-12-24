@@ -168,20 +168,19 @@ export interface DayPlan {
   incomplete: boolean
 }
 
-export function getDayPlan(day: Day, today: Day): Promise<DayPlan> {
+export function getDayPlan(day: Day): Promise<DayPlan> {
   return db.transaction('r', db.tasks, db.taskRepeats, async () => {
     const repeats = await db.taskRepeats.toArray()
     return {
       tasks: await listTasks(day),
       repeats: new Map(repeats.filter((r) => r.endDay === null).map((r) => [r.id, r])),
-      incomplete: day >= today && (await missingOccurrences(repeats, day)).length > 0,
+      incomplete: (await missingOccurrences(repeats, day)).length > 0,
     }
   })
 }
 
-/** Creates the missing occurrences of `day`. Safe to repeat and to run twice at once; past days are ignored. */
+/** Creates the missing occurrences of `day`. Safe to repeat and to run twice at once. A past day looked at late has them too, and they never become overdue. */
 export async function createOccurrences(day: Day): Promise<void> {
-  if (day < today()) return
   await db.transaction('rw', db.tasks, db.taskRepeats, async () => {
     await db.tasks.bulkAdd(await missingOccurrences(await db.taskRepeats.toArray(), day))
   })

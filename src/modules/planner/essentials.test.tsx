@@ -131,3 +131,33 @@ it('remembers the day chosen for that night, so a tap never undoes the one befor
   await user.click(await screen.findByRole('checkbox', { name: 'Skincare' }))
   await waitFor(async () => expect((await db.essentialChecks.toArray()).map((c) => c.day).sort()).toEqual(['2026-12-22', '2026-12-23']))
 })
+
+it('keeps the day of the XP when a wrong tap is corrected at once', async () => {
+  await addEssential('Vitamina')
+  const { id } = (await first()).essential
+  await setEssentialDone(id, DAY, true)
+  const later = dayToDate(addDays(DAY, 2)).getTime()
+  vi.setSystemTime(later)
+  await setEssentialDone(id, DAY, false)
+  await setEssentialDone(id, DAY, true)
+  expect((await listEvents()).map((e) => e.day)).toEqual([DAY])
+  await setEssentialDone(id, DAY, false)
+  vi.setSystemTime(later + 6 * 60_000)
+  await setEssentialDone(id, DAY, true)
+  expect((await listEvents()).map((e) => e.day)).toEqual([addDays(DAY, 2)])
+})
+
+it('leaves the limit of the new day free for what was marked late at night', async () => {
+  vi.setSystemTime(new Date(2026, 11, 23, 0, 20))
+  await addEssential('Skincare')
+  const { id } = (await listEssentials('2026-12-23'))[0]!.essential
+  await setEssentialDone(id, '2026-12-22', true)
+  await setEssentialDone(id, '2026-12-23', true)
+  vi.setSystemTime(new Date(2026, 11, 23, 9))
+  await setEssentialDone(id, '2026-12-21', true)
+  expect((await listEvents()).map((e) => [e.recordId.split('|')[1], e.day]).sort()).toEqual([
+    ['2026-12-21', '2026-12-23'],
+    ['2026-12-22', '2026-12-22'],
+    ['2026-12-23', '2026-12-23'],
+  ])
+})

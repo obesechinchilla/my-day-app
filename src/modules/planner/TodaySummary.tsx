@@ -37,7 +37,7 @@ function NewTask({ day, onClose }: { day: Day; onClose: () => void }) {
 
 function TodayTasks({ onAdd }: { onAdd: (day: Day) => void }) {
   const today = useToday()
-  const plan = useDayPlan(today, today)
+  const plan = useDayPlan(today)
   const overdue = useLiveQuery(() => listOverdue(today), today)
   if (!plan || !overdue) return <div className="h-12" aria-hidden="true" />
   const { tasks, repeats } = plan

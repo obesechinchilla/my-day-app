@@ -148,7 +148,8 @@ export function EditTask({ task, repeat, goals, today, onClose }: EditTaskProps)
 
         {repeat ? (
           <fieldset className="grid min-w-0 gap-2">
-            <legend className="mb-1.5 text-sm font-semibold">Esta tarefa {repeatText(repeat.weekdays)}. Mudar:</legend>
+            <legend className="mb-1.5 text-sm font-semibold">{/* Short names of days already end in a full stop. */}
+              Esta tarefa {repeatText(repeat.weekdays).replace(/\.$/, '')}. Mudar:</legend>
             <div className="border-control bg-surface grid grid-cols-2 gap-1 rounded-3xl border p-1">
               {[false, true].map((value) => (
                 <label

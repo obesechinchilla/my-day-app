@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import type { GoalAdvance } from '@/shared/db'
 import { formatDay, toDay } from '@/shared/lib/dates'
-import { Link, navigate } from '@/shared/lib/router'
+import { leaveTo, Link } from '@/shared/lib/router'
 import { formatNumber } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
@@ -172,7 +172,7 @@ function Goal({ view, views }: { view: GoalView; views: GoalView[] }) {
       )}
 
       {sheet === 'edit' && (
-        <GoalSheet goal={goal} views={views} onClose={() => setSheet(null)} onDeleted={() => navigate(BACK, { replace: true })} />
+        <GoalSheet goal={goal} views={views} onClose={() => setSheet(null)} onDeleted={() => leaveTo(BACK)} />
       )}
       {sheet === 'advance' && <AdvanceSheet goal={goal} onClose={() => setSheet(null)} />}
       {sheet === 'focus' && <FocusSheet id={goal.id} views={views} onClose={() => setSheet(null)} />}

@@ -68,10 +68,10 @@ it('finds the first day and describes the rule', () => {
 
 it('creates each occurrence once, even when asked twice at the same time', async () => {
   const { repeat, id } = await repeating([2], 0, '08:00')
-  expect(await getDayPlan(TODAY, TODAY)).toMatchObject({ tasks: [], incomplete: true })
+  expect(await getDayPlan(TODAY)).toMatchObject({ tasks: [], incomplete: true })
   await Promise.all([createOccurrences(TODAY), createOccurrences(TODAY)])
   await createOccurrences(TODAY)
-  const plan = await getDayPlan(TODAY, TODAY)
+  const plan = await getDayPlan(TODAY)
   expect(plan).toMatchObject({ incomplete: false, tasks: [{ id: id(0), title: 'Ler', time: '08:00', repeatId: repeat.id }] })
   await createOccurrences(day(1))
   expect(await titles(day(1))).toEqual([])
@@ -83,14 +83,15 @@ it('rejects invalid rules', async () => {
   await expect(addRepeat({ title: ' ', day: TODAY }, [1])).rejects.toThrow()
 })
 
-it('never creates tasks for past days nor lists occurrences as overdue', async () => {
+it('has the repeating tasks of a past day looked at late, and never lists them as overdue', async () => {
   await repeating()
   await addTask({ title: 'Única', day: TODAY })
   at(day(5))
-  expect((await getDayPlan(day(2), day(5))).incomplete).toBe(false)
+  expect((await getDayPlan(day(2))).incomplete).toBe(true)
+  expect((await getDayPlan(day(-1))).incomplete).toBe(false)
   await createOccurrences(day(2))
   await createOccurrences(day(5))
-  expect((await db.tasks.toArray()).filter((t) => t.repeatId).map((t) => t.day)).toEqual([TODAY, day(5)])
+  expect((await db.tasks.toArray()).filter((t) => t.repeatId).map((t) => t.day)).toEqual([TODAY, day(2), day(5)])
   expect((await listOverdue(day(5))).map((t) => t.title)).toEqual(['Única'])
   expect(await titles(TODAY)).toContain('Ler')
 })
@@ -138,7 +139,7 @@ it('stops from today on, keeping completed and past ones, with undo', async () =
   const undo = await stopRepeat(repeat.id)
   for (let i = 1; i < 6; i++) await createOccurrences(day(i))
   expect((await db.tasks.toArray()).map((t) => t.id)).toEqual([id(0), id(2)])
-  expect((await getDayPlan(day(2), day(1))).repeats.size).toBe(0)
+  expect((await getDayPlan(day(2))).repeats.size).toBe(0)
   expect(await listEvents()).toHaveLength(1)
   await undo()
   expect(await snapshot()).toEqual(before)

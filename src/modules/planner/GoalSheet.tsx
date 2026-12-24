@@ -97,11 +97,11 @@ export function GoalSheet({ goal, views, onClose, onDeleted }: GoalSheetProps) {
         />
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm font-semibold">Prazo</legend>
-          <div className="border-control bg-surface grid grid-cols-3 gap-1 rounded-3xl border p-1">
+          <div className="border-control bg-surface flex flex-wrap gap-1 rounded-3xl border p-1">
             {HORIZONS.map(({ value, name }) => (
               <label
                 key={value}
-                className="has-checked:bg-ink has-checked:text-canvas has-focus-visible:outline-planner-strong grid min-h-11 cursor-pointer place-items-center rounded-full px-1 text-center text-sm font-semibold has-focus-visible:outline-3"
+                className="has-checked:bg-ink has-checked:text-canvas has-focus-visible:outline-planner-strong grid min-h-11 min-w-max flex-[1_0_30%] cursor-pointer place-items-center rounded-full px-1 text-center text-sm font-semibold has-focus-visible:outline-3"
               >
                 <input type="radio" name="horizon" className="sr-only" checked={draft.horizon === value} onChange={() => change({ horizon: value })} />
                 {name}
