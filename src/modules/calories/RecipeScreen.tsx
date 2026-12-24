@@ -3,6 +3,7 @@ import type { Recipe } from '@/shared/db'
 import { Link, navigate } from '@/shared/lib/router'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
+import { canKeepScreenOn, useScreenOn } from '@/shared/lib/useScreenOn'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, PageHeader, PencilIcon, Sheet, showToast, TrashIcon } from '@/shared/ui'
 import { BatchList } from './BatchList'
@@ -16,6 +17,8 @@ import { Stepper } from './Stepper'
 export function RecipeScreen({ recipe }: { recipe: Recipe }) {
   const today = useToday()
   const [preparing, setPreparing] = useState(false)
+  // Read with the hands in the dough.
+  useScreenOn(true)
 
   async function eat() {
     if (isRepeatTap(`calories.eat-recipe:${recipe.id}`)) return
@@ -79,6 +82,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
           <p className="leading-relaxed break-words whitespace-pre-wrap">{recipe.instructions}</p>
         </section>
       )}
+      {canKeepScreenOn() && <p className="text-muted mt-6 text-sm">Com a receita aberta, a tela só apaga depois de 15 minutos sem toque.</p>}
       <Button variant="ghost" icon={TrashIcon} className="mt-6 w-full" onClick={remove}>
         Excluir receita
       </Button>

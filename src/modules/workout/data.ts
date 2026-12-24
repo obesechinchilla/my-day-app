@@ -530,6 +530,11 @@ export async function getRestSettings(): Promise<RestSettings> {
 export const setRestSetting = <K extends keyof RestSettings>(key: K, value: RestSettings[K]) =>
   setSetting(REST_KEYS[key], typeof value === 'number' ? clampRest(value) : value)
 
+const SCREEN_ON_KEY = 'workout.screenOn'
+/** The screen stays on during a workout, which has minutes between touches. */
+export const getScreenOn = () => getSetting(SCREEN_ON_KEY, true)
+export const setScreenOn = (on: boolean) => setSetting(SCREEN_ON_KEY, on)
+
 /** Reads and writes in one transaction, so quick taps in a row all count. */
 export const stepRestSeconds = (amount: number) =>
   db.transaction('rw', db.settings, async () => {

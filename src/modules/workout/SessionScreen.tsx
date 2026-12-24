@@ -5,10 +5,11 @@ import { keepPlace } from '@/shared/lib/keepPlace'
 import { navigate } from '@/shared/lib/router'
 import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { useScreenOn } from '@/shared/lib/useScreenOn'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, CheckIcon, PageHeader, showToast, TrashIcon } from '@/shared/ui'
 import { bringBack, offerWaiting } from './bringBack'
-import { countDone, countSets, deleteSession, finishWorkout, previousSets, reopenWorkout } from './data'
+import { countDone, countSets, deleteSession, finishWorkout, getScreenOn, previousSets, reopenWorkout } from './data'
 import { ExerciseCard } from './ExerciseCard'
 import { RestBar, useRest } from './RestBar'
 
@@ -22,6 +23,8 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
   const rest = useRest(session.id)
   const inProgress = session.finishedAt === null
   useEffect(() => keepPlace(`/academia/treino/${session.id}`, inProgress), [session.id, inProgress])
+  const screenOn = useLiveQuery(getScreenOn)
+  useScreenOn(inProgress && screenOn === true)
   const day = formatDay(session.day, today)
   const status = !inProgress ? day : session.day === today ? 'Em andamento' : `Em andamento desde ${day.toLowerCase()}`
 

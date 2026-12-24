@@ -154,3 +154,26 @@ it('keeps watching the rest after leaving the screen, but not after finishing', 
   cleanup()
   expect(watch).not.toHaveBeenCalled()
 })
+
+it('keeps the screen on during the workout, unless turned off', async () => {
+  const locks = { held: 0 }
+  const request = vi.fn(async () => {
+    locks.held++
+    return { released: false, release: async () => void locks.held-- }
+  })
+  Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+  try {
+    const user = await open()
+    await waitFor(() => expect(locks.held).toBe(1))
+    await user.click(screen.getByRole('button', { name: 'Ajustes do descanso' }))
+    await user.click(await screen.findByRole('switch', { name: /^Tela acesa no treino/ }))
+    await waitFor(() => expect(locks.held).toBe(0))
+    await user.click(screen.getByRole('switch', { name: /^Tela acesa no treino/ }))
+    await waitFor(() => expect(locks.held).toBe(1))
+    await updateSet(id, 'e', 0, { done: true })
+    await finishWorkout(id)
+    await waitFor(() => expect(locks.held).toBe(0))
+  } finally {
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  }
+})

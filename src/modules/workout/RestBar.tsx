@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { playChime, prepareSound } from '@/shared/lib/sound'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { canKeepScreenOn } from '@/shared/lib/useScreenOn'
 import { IconButton, SettingsIcon, Sheet, Switch, TONES } from '@/shared/ui'
-import { getRestSettings, setRestSetting, stepRestSeconds, type RestSettings } from './data'
+import { getRestSettings, getScreenOn, setRestSetting, setScreenOn, stepRestSeconds, type RestSettings } from './data'
 import { CHIME_LATE_MS, stopRestAway, watchRestAway } from './restAway'
 import { formatClock, REST_DURATIONS, REST_MAX, REST_STEP, restStatus, shiftRest } from './rest'
 
@@ -165,6 +166,7 @@ export function RestBar({ rest }: { rest: ReturnType<typeof useRest> }) {
 }
 
 function RestSheet({ settings, onClose }: { settings: RestSettings; onClose: () => void }) {
+  const screenOn = useLiveQuery(getScreenOn)
   return (
     <Sheet title="Descanso" onClose={onClose}>
       <label className="block">
@@ -196,6 +198,14 @@ function RestSheet({ settings, onClose }: { settings: RestSettings; onClose: () 
             return setRestSetting('sound', on)
           }}
         />
+        {canKeepScreenOn() && screenOn !== undefined && (
+          <Switch
+            label="Tela acesa no treino"
+            hint="Depois de 15 minutos sem toque, ela apaga como sempre."
+            checked={screenOn}
+            onChange={setScreenOn}
+          />
+        )}
       </div>
     </Sheet>
   )
