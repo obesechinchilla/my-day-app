@@ -118,3 +118,16 @@ it('after midnight, still marks the day that is ending, and today when asked', a
   expect(await screen.findByText('0 de 1 hoje')).toBeVisible()
   expect(screen.queryByRole('group', { name: 'Dia dos hábitos' })).toBeNull()
 })
+
+it('remembers the day chosen for that night, so a tap never undoes the one before', async () => {
+  vi.setSystemTime(new Date(2026, 11, 23, 0, 20))
+  const user = userEvent.setup()
+  await addEssential('Skincare')
+  const page = render(<EssentialsSummary />)
+  await user.click(await screen.findByRole('checkbox', { name: 'Skincare' }))
+  await user.click(screen.getByRole('button', { name: 'Hoje' }))
+  page.unmount()
+  render(<EssentialsSummary />)
+  await user.click(await screen.findByRole('checkbox', { name: 'Skincare' }))
+  await waitFor(async () => expect((await db.essentialChecks.toArray()).map((c) => c.day).sort()).toEqual(['2026-12-22', '2026-12-23']))
+})

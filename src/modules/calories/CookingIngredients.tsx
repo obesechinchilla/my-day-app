@@ -3,16 +3,16 @@ import type { Recipe } from '@/shared/db'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { Button, CheckIcon, IconButton, keepFocus, MinusIcon, PlusIcon, Sheet, showToast, TextField } from '@/shared/ui'
-import { canStep, scaleRecipe, stepTimes, timesFor, type useCooking } from './cooking'
+import { canStep, scaledPortion, scaleRecipe, stepTimes, timesFor, type useCooking } from './cooking'
 import { parseGrams } from './data'
 import { MAX_RECIPE_GRAMS } from './recipes'
 import { formatGrams } from './shopping'
 
-/** "10 porções", or "cerca de 7 porções" when they don't come out even. */
+/** "10 porções", or "7 porções de 91 g" when each is not like in the recipe. */
 function portionsText(recipe: Recipe, times: number): string {
   const { servings } = scaleRecipe(recipe, times)
   const isEven = Math.abs(recipe.servings * times - servings) < 0.05
-  return `${isEven ? '' : 'cerca de '}${plural(servings, 'porção', 'porções')}`
+  return `${plural(servings, 'porção', 'porções')}${isEven ? '' : ` de ${formatGrams(scaledPortion(recipe, times).grams)}`}`
 }
 
 /** Ingredients for the amount being made, to mark as they go in the bowl. */

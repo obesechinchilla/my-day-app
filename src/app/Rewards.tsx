@@ -57,7 +57,7 @@ export function Rewards() {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex justify-center px-4">
       {reward && (
-        <div key={reward.id} className="animate-drop bg-hero text-hero-ink flex max-w-sm items-center gap-3 rounded-full px-5 py-2.5 shadow-lg ring-1 ring-white/20">
+        <div key={reward.id} className="animate-drop bg-hero text-hero-ink flex max-w-sm items-center justify-center gap-x-3 rounded-3xl max-[19rem]:flex-wrap px-5 py-2.5 shadow-lg ring-1 ring-white/20">
           {reward.xp > 0 && <span className="text-hero-accent shrink-0 text-lg font-extrabold tabular-nums">+{reward.xp} XP</span>}
           {(reward.level || reward.achievements.length > 0) && (
             <span className="min-w-0 text-sm font-semibold">

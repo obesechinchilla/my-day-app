@@ -98,3 +98,16 @@ it('does not lose a waiting message when saving closes the panel', () => {
   expect(screen.getByText('Descanso concluído')).toBeInTheDocument()
   expect(screen.getByText('Registrado: Arroz')).toBeInTheDocument()
 })
+
+it('gives an undo its whole time also when the panel closes just before it would end', () => {
+  render(<ToastHost />)
+  const dialog = document.body.appendChild(document.createElement('dialog'))
+  dialog.open = true
+  act(() => showToast('Registrado: Arroz', { undo: () => {} }))
+  wait(7000)
+  dialog.remove()
+  wait(7000)
+  expect(screen.getByText('Registrado: Arroz')).toBeInTheDocument()
+  wait(1500)
+  expect(screen.queryByText('Registrado: Arroz')).not.toBeInTheDocument()
+})

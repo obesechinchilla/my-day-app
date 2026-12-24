@@ -203,6 +203,11 @@ export async function deleteMeal(id: string): Promise<(() => Promise<void>) | nu
   })
 }
 
+/** For several registered together. */
+export async function setMealsTime(ids: string[], time: string): Promise<void> {
+  await db.meals.where('id').anyOf(ids).modify({ time })
+}
+
 /** For the undo of several registered together. */
 export function deleteMeals(ids: string[]): Promise<void> {
   return db.transaction('rw', db.meals, db.xpEvents, async () => {

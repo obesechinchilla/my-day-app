@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { addDays, type Day } from '@/shared/lib/dates'
+import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useHour, useToday } from '@/shared/lib/useToday'
 import { CheckIcon, PlusIcon } from '@/shared/ui'
@@ -13,8 +14,8 @@ const NIGHT_UNTIL = 4
 export function EssentialsSummary() {
   const today = useToday()
   const isNight = useHour() < NIGHT_UNTIL
-  /** Chosen after midnight, when the habits of the evening before are still offered first. */
-  const [chosen, setChosen] = useState<Day | null>(null)
+  /** Chosen after midnight, when the habits of the evening before are still offered first. Holds for that night, also after leaving the screen. */
+  const [chosen, setChosen] = useDraft<Day | null>('planner.essentialsDay', null)
   const yesterday = addDays(today, -1)
   const day = isNight && chosen !== today ? yesterday : today
   const dayName = day === today ? 'hoje' : 'ontem'

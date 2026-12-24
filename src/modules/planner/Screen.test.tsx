@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { listEvents } from '@/shared/gamification'
 import { addDays, today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
 import { addRepeat, addTask, listTasks } from './data'
 import { EVERY_DAY } from './repeats'
+import { DayChoice } from './DayChoice'
 import { Screen } from './Screen'
 import { TodaySummary } from './TodaySummary'
 
@@ -335,4 +336,26 @@ it('starts a repeating task on the chosen day', async () => {
   await user.click(screen.getByRole('button', { name: 'Todo dia' }))
   await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
   expect(await screen.findByText('Repete todo dia, a partir de amanhã')).toBeVisible()
+})
+
+it('forgets the chosen day with the title, and never saves another day without a date', async () => {
+  const user = userEvent.setup()
+  render(<Planner />)
+  const title = screen.getByLabelText('Nova tarefa')
+  await user.type(title, 'x')
+  await user.click(screen.getByRole('button', { name: 'Amanhã' }))
+  await user.clear(title)
+  await user.type(title, 'Comprar pão')
+  expect(screen.getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'Outro dia' }))
+  await user.click(screen.getByRole('button', { name: 'Adicionar tarefa' }))
+  expect(await screen.findByText('Escolha hoje ou um dia à frente.')).toBeVisible()
+  expect(await listTasks(today())).toEqual([])
+})
+
+it('offers today as well when the panel was opened before midnight', () => {
+  const onChange = vi.fn()
+  render(<DayChoice day={addDays(today(), -1)} value={today()} other={false} error={null} onChange={onChange} />)
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Ontem', 'Hoje', 'Amanhã', 'Outro dia'])
+  expect(screen.getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true')
 })

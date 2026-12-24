@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Recipe } from '@/shared/db'
+import type { FoodWeight, Recipe } from '@/shared/db'
 import { Link, navigate } from '@/shared/lib/router'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
@@ -7,35 +7,37 @@ import { canKeepScreenOn, useScreenOn } from '@/shared/lib/useScreenOn'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, PageHeader, PencilIcon, Sheet, showToast, TrashIcon } from '@/shared/ui'
 import { BatchList } from './BatchList'
-import { scaleRecipe, useCooking } from './cooking'
+import { scaledPortion, scaleRecipe, useCooking } from './cooking'
 import { CookingIngredients } from './CookingIngredients'
 import { kcalByWeight } from './data'
 import { showMealSaved } from './feedback'
 import { PortionTotals } from './PortionTotals'
-import { deleteRecipe, eatFromRecipe, MAX_SERVINGS, portionOf, prepareBatch } from './recipes'
+import { deleteRecipe, eatFromRecipe, MAX_SERVINGS, prepareBatch } from './recipes'
 import { addRecipesToShopping } from './shopping'
 import { Stepper } from './Stepper'
 
 export function RecipeScreen({ recipe }: { recipe: Recipe }) {
   const today = useToday()
   const [preparing, setPreparing] = useState(false)
-  const cooking = useCooking(recipe.id)
-  /** In the amount being made. The calories of a portion are the same. */
+  const cooking = useCooking(recipe)
+  /** In the amount being made. */
   const scaled = scaleRecipe(recipe, cooking.times)
+  const portion = scaledPortion(recipe, cooking.times)
   // Read with the hands in the dough.
   useScreenOn(true)
 
   async function eat() {
     if (isRepeatTap(`calories.eat-recipe:${recipe.id}`)) return
-    const eaten = await eatFromRecipe(recipe, today)
-    // Prepared before the recipe was changed: not the calories on this screen.
-    const isOlder = eaten.kcal !== kcalByWeight(portionOf(recipe))
+    const eaten = await eatFromRecipe(recipe, today, portion)
+    // Prepared before the recipe was changed, or in another amount: not the calories on this screen.
+    const isOlder = eaten.kcal !== kcalByWeight(portion)
     showMealSaved(today, isOlder ? { ...eaten, name: `${eaten.name}, ${formatNumber(eaten.kcal)} kcal, da marmita pronta` } : eaten)
   }
 
   async function shop() {
     if (isRepeatTap(`calories.shop:${recipe.id}`)) return
-    showToast('Ingredientes na lista de compras', { undo: await addRecipesToShopping([{ recipe: scaled, times: 1 }]) })
+    const amount = cooking.times === 1 ? '' : ` de ${formatNumber(cooking.times)}× a receita`
+    showToast(`Ingredientes${amount} na lista de compras`, { undo: await addRecipesToShopping([{ recipe: scaled, times: 1 }]) })
   }
 
   async function remove() {
@@ -51,7 +53,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
           <PencilIcon size={22} />
         </Link>
       </PageHeader>
-      <PortionTotals portion={portionOf(recipe)} ingredients={scaled.ingredients} />
+      <PortionTotals portion={portion} ingredients={scaled.ingredients} />
       <div className="mt-3 grid gap-2">
         <Button onClick={() => setPreparing(true)}>Preparei marmitas</Button>
         <Button variant="secondary" onClick={eat}>
@@ -78,13 +80,14 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
       <Button variant="ghost" icon={TrashIcon} className="mt-6 w-full" onClick={remove}>
         Excluir receita
       </Button>
-      {preparing && <PrepareSheet recipe={recipe} usual={scaled.servings} onSaved={cooking.restart} onClose={() => setPreparing(false)} />}
+      {preparing && <PrepareSheet recipe={recipe} portion={portion} usual={scaled.servings} onSaved={cooking.restart} onClose={() => setPreparing(false)} />}
     </div>
   )
 }
 
 interface PrepareSheetProps {
   recipe: Recipe
+  portion: FoodWeight
   /** Portions of the amount being made. */
   usual: number
   /** Returns its undo. */
@@ -92,14 +95,14 @@ interface PrepareSheetProps {
   onClose: () => void
 }
 
-function PrepareSheet({ recipe, usual, onSaved, onClose }: PrepareSheetProps) {
+function PrepareSheet({ recipe, portion, usual, onSaved, onClose }: PrepareSheetProps) {
   const [servings, setServings] = useState(usual)
   const [saving, setSaving] = useState(false)
 
   async function save() {
     setSaving(true)
     try {
-      const undo = await prepareBatch(recipe, servings)
+      const undo = await prepareBatch(recipe, servings, undefined, portion)
       const undoRestart = onSaved()
       onClose()
       showToast(`${plural(servings, 'marmita pronta', 'marmitas prontas')}`, {
@@ -118,7 +121,7 @@ function PrepareSheet({ recipe, usual, onSaved, onClose }: PrepareSheetProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p>
           <span className="block font-semibold">Quantas porções?</span>
-          <span className="text-muted text-sm tabular-nums">{formatNumber(kcalByWeight(portionOf(recipe)))} kcal cada</span>
+          <span className="text-muted text-sm tabular-nums">{formatNumber(kcalByWeight(portion))} kcal cada</span>
         </p>
         <Stepper label="porções" value={servings} min={1} max={MAX_SERVINGS} onChange={setServings} />
       </div>

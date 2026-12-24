@@ -156,7 +156,7 @@ export async function openBatches(): Promise<OpenBatch[]> {
 }
 
 /** Returns the undo. */
-export async function prepareBatch(recipe: Recipe, servings: number, day: Day = today()): Promise<() => Promise<void>> {
+export async function prepareBatch(recipe: Recipe, servings: number, day: Day = today(), portion = portionOf(recipe)): Promise<() => Promise<void>> {
   if (!Number.isInteger(servings) || servings < 1 || servings > MAX_SERVINGS) throw new RangeError(`Invalid servings: ${servings}`)
   const batch: Batch = {
     id: newId(),
@@ -164,7 +164,7 @@ export async function prepareBatch(recipe: Recipe, servings: number, day: Day = 
     name: recipe.name,
     day,
     servings,
-    portion: portionOf(recipe),
+    portion,
     finishedAt: null,
     createdAt: nowIso(),
   }
@@ -227,12 +227,11 @@ export function eatFromBatch(batchId: string, day: Day, time = ''): Promise<Eate
 }
 
 /** Eats from the oldest batch of the recipe; without one, registers a portion just cooked. */
-export function eatFromRecipe(recipe: Recipe, day: Day): Promise<Eaten> {
+export function eatFromRecipe(recipe: Recipe, day: Day, weight = portionOf(recipe)): Promise<Eaten> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
     const batch = (await openBatches()).find((b) => b.recipeId === recipe.id)
     const eaten = batch && (await eatFromBatch(batch.id, day))
     if (eaten) return eaten
-    const weight = portionOf(recipe)
     return { mealId: await addMeal(day, { name: recipe.name, kcal: 0, weight, time: '' }), name: recipe.name, kcal: kcalByWeight(weight), left: null }
   })
 }

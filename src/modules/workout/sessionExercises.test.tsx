@@ -143,3 +143,36 @@ it('does not change a finished workout', async () => {
   expect(screen.queryByRole('button', { name: /^Trocar/ })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Adicionar exercício' })).toBeNull()
 })
+
+it('puts the sets back in their order when they were done out of order', async () => {
+  const id = await start()
+  for (const [i, load] of [10, 20, 30].entries()) await updateSet(id, 's', i, { load })
+  await updateSet(id, 's', 1, { done: true })
+  const { undo } = changed(await swapExercise(id, 's', 'Flexão de braços'))
+  expect(await undo()).toBe(true)
+  expect((await getSession(id))!.exercises[0]!.sets.map((s) => s.load)).toEqual([10, 20, 30])
+})
+
+it('never leaves the same exercise twice after an undo, nor loses a done set', async () => {
+  const id = await start()
+  const swap = changed(await swapExercise(id, 'r', 'Levantamento terra'))
+  changed(await addExercise(id, 'Remada baixa'))
+  expect(await swap.undo()).toBe(true)
+  expect(await shown(id)).toEqual(['Supino reto com barra: ---', 'Remada baixa: ---'])
+
+  await updateSet(id, 'r', 0, { done: true })
+  const undo = await removeExercise(id, 'r')
+  changed(await addExercise(id, 'Remada baixa'))
+  await updateSet(id, (await getSession(id))!.exercises.at(-1)!.exerciseId, 0, { done: true })
+  await undo!()
+  expect(await shown(id)).toEqual(['Supino reto com barra: ---', 'Remada baixa: xx--'])
+})
+
+it('adds one never trained with the values of the plan that has it', async () => {
+  const id = await start()
+  await savePlan({ id: 'C', name: 'Treino C', exercises: [{ id: 'p', name: 'Puxada frontal', sets: '4', reps: '12', load: '55', rest: '180' }] })
+  changed(await addExercise(id, 'puxada frontal'))
+  const added = (await getSession(id))!.exercises.at(-1)!
+  expect(added.restSeconds).toBe(180)
+  expect(added.sets).toEqual(Array.from({ length: 4 }, () => ({ reps: 12, load: 55, rir: null, done: false })))
+})

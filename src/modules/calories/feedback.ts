@@ -13,12 +13,13 @@ export function onDay(day: Day, reference: Day = today()): string {
 /** "Registrado", with the day when it is not today, so nothing goes unnoticed to another day. */
 export const registered = (word: string, day: Day): string => (day === today() ? word : `${word} ${onDay(day)}`)
 
-const PLATE = 'calories.plate'
+/** Each meal has its own message, so the undo of the one before stays. */
+const plateGroup = (firstId: string) => `calories.plate.${firstId}`
 
 /** Says that a meal was saved and offers undo. `left` is what remains of its batch; null without one. With `isFirst`, the message of the foods added to it takes its place. */
 export function showMealSaved(day: Day, { mealId, name, left }: { mealId: string; name: string; left: number | null }, isFirst = false) {
   const rest = left === null ? '' : left === 0 ? '. Era a última porção' : `. ${left === 1 ? 'Resta' : 'Restam'} ${left}`
-  showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId), ...(isFirst && { group: PLATE }) })
+  showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId), ...(isFirst && { group: plateGroup(mealId) }) })
 }
 
 /** One food of a meal registered as several. */
@@ -26,10 +27,11 @@ export interface PlateItem {
   mealId: string
   name: string
   kcal: number
+  time: string
 }
 
 /** Like `showMealSaved`, for foods registered one after the other: a single message, whose undo takes them all back. */
 export function showPlateSaved(day: Day, items: PlateItem[]) {
   const text = `${registered('Registrados', day)}: ${items.length} alimentos, ${formatNumber(totalKcal(items))} kcal`
-  showToast(text, { undo: () => deleteMeals(items.map((i) => i.mealId)), group: PLATE })
+  showToast(text, { undo: () => deleteMeals(items.map((i) => i.mealId)), group: plateGroup(items[0]!.mealId) })
 }

@@ -338,3 +338,26 @@ it('keeps what was typed when the food could not be saved', async () => {
   expect(screen.getByLabelText('Nome (opcional)')).toHaveValue('Arroz')
   expect(await listMeals(today())).toEqual([])
 })
+
+it('keeps the undo of each meal, and corrects the time of the foods at the end', async () => {
+  render(<Page />)
+  const add = async (kcal: string, how: string) => {
+    await user.type(screen.getByLabelText('Calorias (kcal)'), kcal)
+    await user.click(await button(how))
+  }
+  await user.click(await button('Registrar refeição'))
+  await add('200', 'Salvar e adicionar outro')
+  await add('100', 'Salvar')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // Longer than a repeated tap.
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  await user.click(await button('Registrar refeição'))
+  await add('50', 'Salvar e adicionar outro')
+  await screen.findByRole('button', { name: 'Concluir' })
+  fireEvent.change(screen.getByLabelText('Horário'), { target: { value: '00:01' } })
+  await user.click(await button('Concluir'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect((await listMeals(today())).find((m) => m.kcal === 50)!.time).toBe('00:01')
+  expect(screen.getByText('Registrados: 2 alimentos, 300 kcal')).toBeInTheDocument()
+  expect(screen.getByText('Registrado: Refeição')).toBeInTheDocument()
+})

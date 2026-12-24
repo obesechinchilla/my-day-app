@@ -8,7 +8,7 @@ import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
-import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, totalKcal, updateMeal } from './data'
+import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, setMealsTime, totalKcal, updateMeal } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { focusWeight } from './focusWeight'
 import { showMealSaved, showPlateSaved, type PlateItem } from './feedback'
@@ -102,7 +102,12 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
   async function save(event: FormEvent) {
     event.preventDefault()
     if (saving.current) return
-    if (isDone) return finish()
+    if (isDone) {
+      const time = draft.time || openedAt
+      // Corrected at the end, with no other food: it is for the ones already registered.
+      if (time !== plate.at(-1)!.time) await setMealsTime(plate.map((item) => item.mealId), time)
+      return finish()
+    }
     const addsMore = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === MORE
     // A second tap would find the fields already empty.
     if (addsMore && isRepeatTap('calories.add-more')) return
@@ -123,7 +128,7 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
       if (meal) await updateMeal(meal.id, input, moved)
       const added = meal ? null : await addMeal(day, input)
       if (added) {
-        const item = { mealId: added, name: draft.name.trim() || 'Refeição', kcal: weight && draft.byWeight ? kcalByWeight(weight) : input.kcal }
+        const item = { mealId: added, name: draft.name.trim() || 'Refeição', kcal: weight && draft.byWeight ? kcalByWeight(weight) : input.kcal, time: input.time }
         const items = [...plate, item]
         // The new row may be out of sight, and after some meals there is no XP to show that it was saved.
         if (items.length > 1) showPlateSaved(day, items)

@@ -21,10 +21,13 @@ const CHOICE = 'aria-pressed:bg-ink aria-pressed:text-canvas min-h-11 rounded-fu
 export function DayChoice({ day, value, other, error, onChange }: DayChoiceProps) {
   const today = useToday()
   const field = useRef<HTMLInputElement>(null)
+  /** Past midnight with the panel open, there are three: the day it was opened on, today and tomorrow. */
+  const near = [...new Set([day, today, addDays(today, 1)])]
 
   function openField(event: MouseEvent) {
     // Drawn at once, so the calendar opens inside the tap.
-    flushSync(() => onChange(value, true))
+    // Empty, so leaving the calendar without a choice never adds to a day already offered.
+    flushSync(() => onChange(near.includes(value) ? '' : value, true))
     field.current?.focus()
     // With the keyboard, which gives clicks no count, the date is typed.
     if (event.detail === 0) return
@@ -42,7 +45,7 @@ export function DayChoice({ day, value, other, error, onChange }: DayChoiceProps
         aria-label="Dia da tarefa"
         className="bg-surface grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] rounded-3xl p-1"
       >
-        {[day, addDays(today, 1)].map((d) => (
+        {near.map((d) => (
           <button key={d} type="button" aria-pressed={!other && value === d} className={CHOICE} onClick={() => onChange(d, false)}>
             {formatDay(d, today)}
           </button>

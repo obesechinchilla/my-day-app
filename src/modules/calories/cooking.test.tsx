@@ -1,11 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+import { today } from '@/shared/lib/dates'
 import { matchRoute, usePath } from '@/shared/lib/router'
 import { ToastHost } from '@/shared/ui'
-import { canStep, scaleRecipe, stepTimes, timesFor } from './cooking'
-import { blankRecipe, getRecipe, openBatches, saveRecipe } from './recipes'
+import { canStep, scaledPortion, scaleRecipe, stepTimes, timesFor } from './cooking'
+import { blankRecipe, getRecipe, openBatches, portionOf, saveRecipe } from './recipes'
 import { Screen } from './Screen'
+import { listMeals } from './data'
 import { listShopping } from './shopping'
 
 const flour = { id: 'f', name: 'Farinha', grams: 500, kcalPer100g: 360, macrosPer100g: null }
@@ -91,7 +93,7 @@ it('follows the weight of what there is', async () => {
   await user.type(screen.getByLabelText('Quanto você tem (g)'), '10{Enter}')
   expect(await ingredient(/^Fermento/)).toHaveTextContent('Fermento seco 10 g')
   expect(await ingredient(/^Farinha/)).toHaveTextContent('Farinha 714 g')
-  expect(screen.getByRole('group', { name: 'Quantidade da receita' })).toHaveTextContent('1,43× a receita cerca de 14 porções')
+  expect(screen.getByRole('group', { name: 'Quantidade da receita' })).toHaveTextContent('1,43× a receita 14 porções de 86,7 g')
 })
 
 it('keeps what is in the bowl when the app is closed, until another day in the kitchen', async () => {
@@ -114,4 +116,49 @@ it('keeps what is in the bowl when the app is closed, until another day in the k
   // What was left from then does not come back with the first touch.
   await user.click(await ingredient(/^Fermento/))
   expect(await ingredient(/^Farinha/)).not.toBeChecked()
+})
+
+it('never makes calories appear or vanish when whole portions do not add up', async () => {
+  const recipe = { ...(await bread()), servings: 1, cookedGrams: 200, ingredients: [{ ...flour, grams: 200, kcalPer100g: 300 }] }
+  const total = (r: typeof recipe, times: number) => scaleRecipe(r, times).servings * scaledPortion(r, times).grams
+  expect([scaleRecipe(recipe, 0.5).servings, total(recipe, 0.5)]).toEqual([1, 100])
+  expect([scaleRecipe(recipe, 1.5).servings, total(recipe, 1.5)]).toEqual([2, 300])
+  // More than fits in the most portions there can be.
+  expect(total({ ...recipe, servings: 20, cookedGrams: 600 }, 4)).toBe(2400)
+  // A portion is never too heavy to be registered.
+  const heavy = { ...recipe, cookedGrams: 1800 }
+  expect(scaleRecipe(heavy, 1.4).servings).toBe(2)
+  expect(scaledPortion(recipe, 3)).toEqual(portionOf(recipe))
+})
+
+it('prepares and eats the calories really cooked', async () => {
+  await saveRecipe({ ...blankRecipe(), id: 'pao', name: 'Omelete', servings: '1', ingredients: [{ ...flour, name: 'Ovo', grams: 200, kcalPer100g: 300 }] })
+  window.location.hash = '/calorias/receitas/pao'
+  render(<Page />)
+  await user.click(await button('Fazer menos'))
+  expect(screen.getByRole('group', { name: 'Quantidade da receita' })).toHaveTextContent('0,5× a receita 1 porção de 100 g')
+  await user.click(await button('Comi uma porção agora'))
+  await waitFor(async () => expect((await listMeals(today())).map((m) => m.kcal)).toEqual([300]))
+  await user.click(await button('Pôr na lista de compras'))
+  expect(await screen.findByText('Ingredientes de 0,5× a receita na lista de compras')).toBeInTheDocument()
+  await user.click(await button('Preparei marmitas'))
+  expect(screen.getByText('300 kcal cada')).toBeInTheDocument()
+  await user.click(await button('Salvar'))
+  await waitFor(async () => expect(await openBatches()).toMatchObject([{ servings: 1, portion: { grams: 100 } }]))
+})
+
+it('forgets the mark of an ingredient that left the recipe, and keeps one made after "Recomeçar"', async () => {
+  const page = await open()
+  await user.click(await ingredient(/^Fermento/))
+  await user.click(await button('Recomeçar'))
+  await user.click(await ingredient(/^Farinha/))
+  await user.click(await button('Desfazer'))
+  expect(await ingredient(/^Farinha/)).toBeChecked()
+  expect(await ingredient(/^Fermento/)).toBeChecked()
+  await user.click(await ingredient(/^Farinha/))
+  page.unmount()
+  await saveRecipe({ ...blankRecipe(), id: 'pao', name: 'Pão', servings: '10', ingredients: [flour] })
+  render(<Page />)
+  expect(await ingredient(/^Farinha/)).not.toBeChecked()
+  expect(screen.queryByRole('button', { name: 'Recomeçar' })).toBeNull()
 })

@@ -8,7 +8,7 @@ import { LOG_WORKOUT } from './actions'
 import { areTwoListed, isSameExercise } from './exercises'
 import { clampRest } from './rest'
 
-const MAX_SETS = 20
+export const MAX_SETS = 20
 const MAX_VALUE = 9999
 
 /* ---------- Text and numbers ---------- */

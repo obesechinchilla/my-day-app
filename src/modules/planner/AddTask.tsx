@@ -107,7 +107,14 @@ export function AddTask({ day, goals, choosesDay = false, onAdded }: AddTaskProp
           enterKeyHint="done"
           className="grow basis-32"
           value={draft.title}
-          onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+          onChange={(e) => {
+            const title = e.target.value
+            if (title.trim()) return setDraft({ ...draft, title })
+            // The day was for the task given up on, not for the next one.
+            setDraft({ ...draft, title, day: undefined })
+            setOtherDay(false)
+            setDayError(null)
+          }}
         />
         <IconButton
           label="Definir horário"

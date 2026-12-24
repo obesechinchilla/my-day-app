@@ -28,24 +28,22 @@ export const clearToasts = () => store.set([])
 
 const remove = (id: number) => store.set(store.get().filter((t) => t.id !== id))
 
-const COVERED_CHECK_MS = 500
+const CHECK_MS = 500
 
 function ToastItem({ toast: { id, message, undo, waits }, latest }: { toast: Toast; latest: boolean }) {
   useEffect(() => {
     const time = undo ? 8000 : 3500
-    let wasCovered = false
-    const close = () => {
-      // An open panel covers what is behind it: the message waits until it can be reached, and only then its time counts.
-      if ((undo || waits) && document.querySelector('dialog[open]')) {
-        wasCovered = true
-        timer = setTimeout(close, COVERED_CHECK_MS)
-      } else if (wasCovered) {
-        wasCovered = false
-        timer = setTimeout(close, time)
-      } else remove(id)
+    if (!undo && !waits) {
+      const timer = setTimeout(() => remove(id), time)
+      return () => clearTimeout(timer)
     }
-    let timer = setTimeout(close, time)
-    return () => clearTimeout(timer)
+    // An open panel covers what is behind it: the time only counts from when the message can be reached.
+    let left = time
+    const timer = setInterval(() => {
+      left = document.querySelector('dialog[open]') ? time : left - CHECK_MS
+      if (left <= 0) remove(id)
+    }, CHECK_MS)
+    return () => clearInterval(timer)
   }, [id, undo, waits])
 
   return (

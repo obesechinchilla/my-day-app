@@ -1,7 +1,7 @@
 import { db, type SessionExercise, type SessionSet, type WorkoutSession } from '@/shared/db'
 import { newId } from '@/shared/lib/id'
 import { normalize } from '@/shared/lib/text'
-import { fillSets, getSession, previousSets } from './data'
+import { fillSets, getSession, listPlans, MAX_SETS, previousSets } from './data'
 
 /** Like in a new plan. */
 const DEFAULT = { sets: 3, reps: 10, load: null }
@@ -15,7 +15,7 @@ const isDone = (set: SessionSet) => set.done
 
 /** Reads and writes in one transaction. Only the workout under way changes: its plan stays as it is. */
 function change<T>(sessionId: string, action: (session: WorkoutSession) => T | Promise<T>): Promise<T | null> {
-  return db.transaction('rw', db.workoutSessions, async () => {
+  return db.transaction('rw', db.workoutSessions, db.workoutPlans, async () => {
     const session = await getSession(sessionId)
     if (!session) return null
     const result = await action(session)
@@ -24,13 +24,29 @@ function change<T>(sessionId: string, action: (session: WorkoutSession) => T | P
   })
 }
 
-const isTaken = (session: WorkoutSession, name: string) => session.exercises.some((e) => normalize(e.name) === normalize(name))
+const findByName = (session: WorkoutSession, name: string) => session.exercises.find((e) => normalize(e.name) === normalize(name))
 
-/** With the values of the last time it was trained, in any plan. */
-async function newExercise(session: WorkoutSession, name: string, sets: number, restSeconds: number | null): Promise<SessionExercise> {
+/** With the values of the last time it was trained, else of any plan that has it. `replaced`: takes its place, with that many sets. */
+async function newExercise(session: WorkoutSession, name: string, replaced?: { sets: number; restSeconds: number | null }): Promise<SessionExercise> {
   const exerciseId = newId()
   const last = (await previousSets([{ id: exerciseId, name }], session.startedAt)).get(exerciseId)
-  return { exerciseId, name: name.trim(), restSeconds, sets: fillSets({ ...DEFAULT, sets }, last) }
+  const planned = (await listPlans()).flatMap((p) => p.exercises).find((e) => normalize(e.name) === normalize(name))
+  const sets = replaced?.sets ?? planned?.sets ?? Math.min(MAX_SETS, last?.length ?? DEFAULT.sets)
+  return {
+    exerciseId,
+    name: name.trim(),
+    restSeconds: replaced ? replaced.restSeconds : (planned?.restSeconds ?? null),
+    sets: fillSets({ ...(planned ?? DEFAULT), sets }, last),
+  }
+}
+
+/** Brings one back. If it was added again meanwhile, there is still only one of it, and no done set is lost. */
+function putBack(session: WorkoutSession, exercise: SessionExercise, index: number) {
+  if (session.exercises.some((e) => e.exerciseId === exercise.exerciseId)) return
+  const again = findByName(session, exercise.name)
+  if (!again) session.exercises.splice(index, 0, exercise)
+  else if (again.sets.some(isDone)) again.sets.unshift(...exercise.sets.filter(isDone))
+  else session.exercises[session.exercises.indexOf(again)] = exercise
 }
 
 /** Takes out an exercise put in a moment ago, unless it was already trained. */
@@ -44,8 +60,8 @@ function takeBack(session: WorkoutSession, exerciseId: string): boolean {
 /** Puts one more exercise at the end of the workout. */
 export function addExercise(sessionId: string, name: string): Promise<Changed> {
   return change(sessionId, async (session): Promise<Changed> => {
-    if (isTaken(session, name)) return 'taken'
-    const added = await newExercise(session, name, DEFAULT.sets, null)
+    if (findByName(session, name)) return 'taken'
+    const added = await newExercise(session, name)
     session.exercises.push(added)
     return { undo: async () => (await change(sessionId, (now) => takeBack(now, added.exerciseId))) ?? true }
   })
@@ -60,18 +76,19 @@ export function swapExercise(sessionId: string, exerciseId: string, name: string
     const index = session.exercises.findIndex((e) => e.exerciseId === exerciseId)
     const old = session.exercises[index]
     if (!old) return null
-    if (isTaken(session, name)) return 'taken'
+    if (findByName(session, name)) return 'taken'
     const done = old.sets.filter(isDone)
     const left = old.sets.filter((s) => !s.done)
-    const added = await newExercise(session, name, left.length || old.sets.length, old.restSeconds)
+    const added = await newExercise(session, name, { sets: left.length || old.sets.length, restSeconds: old.restSeconds })
     session.exercises.splice(index, 1, ...(done.length ? [{ ...old, sets: done }] : []), added)
 
     const undo = (now: WorkoutSession) => {
       const kept = now.exercises.find((e) => e.exerciseId === exerciseId)
-      if (kept) kept.sets.push(...left)
+      // Each one in its own place: they may have been done out of order.
+      if (kept) old.sets.forEach((set, i) => void (!set.done && kept.sets.splice(i, 0, set)))
       else {
         const place = now.exercises.findIndex((e) => e.exerciseId === added.exerciseId)
-        now.exercises.splice(place < 0 ? index : place, 0, old)
+        putBack(now, old, place < 0 ? index : place)
       }
       return takeBack(now, added.exerciseId)
     }
@@ -87,9 +104,7 @@ export async function removeExercise(sessionId: string, exerciseId: string): Pro
     if (!removed || session.exercises.length === 1) return null
     session.exercises.splice(index, 1)
     return async () => {
-      await change(sessionId, (now) => {
-        if (!now.exercises.some((e) => e.exerciseId === exerciseId)) now.exercises.splice(index, 0, removed)
-      })
+      await change(sessionId, (now) => putBack(now, removed, index))
     }
   })
 }
