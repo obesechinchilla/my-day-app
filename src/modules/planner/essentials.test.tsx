@@ -1,15 +1,18 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '@/shared/db'
 import { computeProgress, listEvents } from '@/shared/gamification'
-import { addDays, today } from '@/shared/lib/dates'
+import { addDays, dayToDate, today } from '@/shared/lib/dates'
 import { ToastHost } from '@/shared/ui'
 import { EssentialsScreen } from './EssentialsScreen'
 import { EssentialsSummary } from './EssentialsSummary'
 import { addEssential, endEssential, listEssentials, renameEssential, setEssentialDone } from './essentials'
 
 const DAY = today()
+// The card is another one after midnight, whatever the hour the tests run at.
+beforeEach(() => void vi.useFakeTimers({ now: dayToDate(DAY), toFake: ['Date'] }))
+afterEach(() => vi.useRealTimers())
 const xp = async () => computeProgress(await listEvents(), DAY).totalXp
 const first = async () => (await listEssentials(DAY))[0]!
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
@@ -81,4 +84,37 @@ it('adds, marks an earlier day and takes out in the tab', async () => {
   await waitFor(() => expect(screen.queryByRole('group')).toBeNull())
   await user.click(await button('Desfazer'))
   expect(await screen.findByRole('group', { name: 'Dias de Vitamina' })).toBeVisible()
+})
+
+it('after midnight, still marks the day that is ending, and today when asked', async () => {
+  const at = (day: number, hour: number, minute = 0) => vi.setSystemTime(new Date(2026, 11, day, hour, minute))
+  const comeBack = () => act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  at(22, 23, 50)
+  const user = userEvent.setup()
+  await addEssential('Skincare')
+  const daysDone = async () => (await db.essentialChecks.toArray()).map((c) => c.day).sort()
+  render(<EssentialsSummary />)
+  expect(await screen.findByText('0 de 1 hoje')).toBeVisible()
+  expect(screen.queryByRole('group', { name: 'Dia dos hábitos' })).toBeNull()
+
+  at(23, 0, 20)
+  comeBack()
+  expect(await screen.findByText('0 de 1 ontem')).toBeVisible()
+  await user.click(screen.getByRole('checkbox', { name: 'Skincare' }))
+  expect(await screen.findByText('Tudo feito ontem!')).toBeVisible()
+  expect(await daysDone()).toEqual(['2026-12-22'])
+
+  await user.click(screen.getByRole('button', { name: 'Hoje' }))
+  expect(screen.getByText('0 de 1 hoje')).toBeVisible()
+  await user.click(screen.getByRole('checkbox', { name: 'Skincare' }))
+  await waitFor(async () => expect(await daysDone()).toEqual(['2026-12-22', '2026-12-23']))
+
+  // The next night starts again on the day that is ending.
+  at(24, 1)
+  comeBack()
+  expect(await screen.findByRole('button', { name: 'Ontem' })).toHaveAttribute('aria-pressed', 'true')
+  at(24, 4)
+  comeBack()
+  expect(await screen.findByText('0 de 1 hoje')).toBeVisible()
+  expect(screen.queryByRole('group', { name: 'Dia dos hábitos' })).toBeNull()
 })
