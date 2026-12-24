@@ -184,7 +184,7 @@ it('fills calories and macros from the food list', async () => {
   await user.click(screen.getByRole('button', { name: 'Fechar' }))
 
   await user.click(await button(/^\d\d:\d\d Arroz branco cozido 150 g/))
-  await user.type(screen.getByLabelText('kcal em 100 g'), '0')
+  await user.type(screen.getByLabelText('kcal em 100 g'), '9')
   expect(screen.queryByLabelText('Macros calculados')).not.toBeInTheDocument()
 })
 

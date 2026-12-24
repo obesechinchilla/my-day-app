@@ -366,3 +366,35 @@ it('suggests the cooked food for a meal even after its raw one went into a recip
   expect((await names(false))[0]).toBe('Arroz branco cozido')
   expect((await names(true))[0]).toBe('Arroz branco cru')
 })
+
+it('keeps the macros of a dough with water and salt', () => {
+  const food = (name: string, grams: number, kcalPer100g: number, carbs?: number): RecipeIngredient => ({
+    id: name, name, grams, kcalPer100g, macrosPer100g: carbs === undefined ? null : { carbs, protein: 10, fat: 1 },
+  })
+  const dough = [food('Farinha', 500, 360, 75), food('Água', 400, 0), food('Sal', 10, 0)]
+  expect(portionOf({ ingredients: dough, servings: 1, cookedGrams: 750 }).macrosPer100g).toEqual({ carbs: 50, protein: 6.7, fat: 0.7 })
+  expect(portionOf({ ingredients: [...dough, food('Fermento', 5, 300)], servings: 1, cookedGrams: 750 }).macrosPer100g).toBeNull()
+})
+
+it('takes a prepared portion when repeating one eaten from the pot', async () => {
+  const saved = await recipe()
+  await eatFromRecipe(saved, DAY)
+  await prepareBatch(saved, 5)
+  expect(await repeatMeal((await listMeals(DAY))[0]!, DAY)).toMatchObject({ left: 4 })
+})
+
+it('writes weights to the gram', () => {
+  expect([formatGrams(1125), formatGrams(1665), formatGrams(2000), formatGrams(10.5)]).toEqual(['1,125 kg', '1,665 kg', '2 kg', '10,5 g'])
+})
+
+it('keeps an ingredient that was typed but not added, and says so', async () => {
+  const user = userEvent.setup()
+  const page = render(<Screen path={['receitas', 'nova']} />)
+  await user.click(await screen.findByRole('button', { name: 'Adicionar ingrediente' }))
+  await user.type(screen.getByRole('dialog').querySelector('input')!, 'Centeio')
+  await user.click(screen.getByRole('button', { name: 'Fechar' }))
+  expect(await screen.findByText(/Falta adicionar Centeio/)).toBeInTheDocument()
+  page.unmount()
+  render(<Screen path={['receitas', 'nova']} />)
+  expect(await screen.findByText(/Falta adicionar Centeio/)).toBeInTheDocument()
+})

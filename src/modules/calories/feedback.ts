@@ -2,6 +2,7 @@ import { addDays, formatDay, today, type Day } from '@/shared/lib/dates'
 import { formatNumber } from '@/shared/lib/text'
 import { showToast } from '@/shared/ui'
 import { deleteMeal, deleteMeals, totalKcal } from './data'
+import type { Eaten } from './recipes'
 
 /** Completes "feita ..." and "registrado ...": "hoje", "ontem" or "em seg., 21 de dez." */
 export function onDay(day: Day, reference: Day = today()): string {
@@ -20,6 +21,12 @@ const plateGroup = (firstId: string) => `calories.plate.${firstId}`
 export function showMealSaved(day: Day, { mealId, name, left }: { mealId: string; name: string; left: number | null }, isFirst = false) {
   const rest = left === null ? '' : left === 0 ? '. Era a última porção' : `. ${left === 1 ? 'Resta' : 'Restam'} ${left}`
   showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId), ...(isFirst && { group: plateGroup(mealId) }) })
+}
+
+/** `offered` is the calories on the button. A portion prepared with others, e.g. before the recipe was changed, says its own. */
+export function showEaten(day: Day, eaten: Eaten, offered: number) {
+  const isOther = eaten.kcal !== offered
+  showMealSaved(day, isOther ? { ...eaten, name: `${eaten.name}, ${formatNumber(eaten.kcal)} kcal, da marmita pronta` } : eaten)
 }
 
 /** One food of a meal registered as several. */

@@ -236,13 +236,16 @@ export function eatFromRecipe(recipe: Recipe, day: Day, weight = portionOf(recip
   })
 }
 
-/** Registers the same meal again on `day`, at the current time without a `time`. One that was prepared takes a portion of the same recipe while there are any, from its batch or a newer one. */
+/**
+ * Registers the same meal again on `day`, at the current time without a `time`. One that was prepared takes a portion of the
+ * same recipe while there are any, from its batch or a newer one. So does one eaten from the pot, known by its name.
+ */
 export function repeatMeal(meal: Meal, day: Day, time = ''): Promise<Eaten> {
   return db.transaction('rw', db.batches, db.meals, db.xpEvents, async () => {
     const batch = meal.batchId ? await openBatch(meal.batchId) : null
-    if (meal.batchId && !batch) {
-      const recipeId = (await db.batches.get(meal.batchId))?.recipeId
-      const newer = (await openBatches()).find((b) => b.recipeId === recipeId)
+    if (!batch && meal.weight) {
+      const recipeId = meal.batchId ? (await db.batches.get(meal.batchId))?.recipeId : null
+      const newer = (await openBatches()).find((b) => (recipeId ? b.recipeId === recipeId : normalize(b.name) === normalize(meal.name)))
       const eaten = newer && (await eatFromBatch(newer.id, day, time))
       if (eaten) return eaten
     }

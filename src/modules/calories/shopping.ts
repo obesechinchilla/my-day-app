@@ -3,8 +3,9 @@ import { nowIso } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { formatNumber, normalize } from '@/shared/lib/text'
 
-/** "800 g", "1,5 kg". */
-export const formatGrams = (grams: number): string => (grams < 1000 ? `${formatNumber(grams)} g` : `${formatNumber(grams / 1000)} kg`)
+/** "800 g", "1,5 kg", "1,125 kg": to the gram, as it is weighed. */
+export const formatGrams = (grams: number): string =>
+  grams < 1000 ? `${formatNumber(grams)} g` : `${(grams / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg`
 
 /** What is still to buy first, each part in the order it was added. */
 export async function listShopping(): Promise<ShoppingItem[]> {

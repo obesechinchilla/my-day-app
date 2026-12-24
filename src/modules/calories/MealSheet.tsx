@@ -11,7 +11,7 @@ import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdit
 import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, setMealsTime, totalKcal, updateMeal } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { focusWeight } from './focusWeight'
-import { showMealSaved, showPlateSaved, type PlateItem } from './feedback'
+import { showEaten, showMealSaved, showPlateSaved, type PlateItem } from './feedback'
 import { MacroList } from './MacroList'
 import { repeatMeal } from './recipes'
 
@@ -88,7 +88,7 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
     try {
       const eaten = await repeatMeal(chosen, day, draft.time)
       finish()
-      showMealSaved(day, eaten)
+      showEaten(day, eaten, chosen.kcal)
     } finally {
       saving.current = false
     }

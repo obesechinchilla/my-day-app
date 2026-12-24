@@ -92,6 +92,7 @@ export function WaterSection({ day }: { day: Day }) {
       )}
       {editingGoal && (
         <GoalSheet
+          draftKey="calories.waterGoal"
           title="Meta diária de água"
           label="Meta (ml)"
           goal={goal ?? null}

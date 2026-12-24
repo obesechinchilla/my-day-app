@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Sheet, TextField } from '@/shared/ui'
+import { useDraft } from '@/shared/lib/useDraft'
+import { Button, Sheet, TextField, UnsavedEdits } from '@/shared/ui'
 
 interface GoalSheetProps {
+  draftKey: string
   title: string
   label: string
   /** Current goal, or null when there is none. */
@@ -13,8 +15,9 @@ interface GoalSheetProps {
   onClose: () => void
 }
 
-export function GoalSheet({ title, label, goal, parse, invalidMessage, save, onClose }: GoalSheetProps) {
-  const [text, setText] = useState(goal === null ? '' : String(goal))
+export function GoalSheet({ draftKey, title, label, goal, parse, invalidMessage, save, onClose }: GoalSheetProps) {
+  const saved = goal === null ? '' : String(goal)
+  const [text, setText, clearText] = useDraft(draftKey, saved)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
@@ -22,17 +25,30 @@ export function GoalSheet({ title, label, goal, parse, invalidMessage, save, onC
     const next = parse(text)
     if (!next) return setError(invalidMessage)
     await save(next)
+    clearText(String(next))
     onClose()
   }
 
   async function remove() {
     await save(null)
+    clearText('')
     onClose()
   }
 
   return (
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4">
+        {goal !== null && (
+          <UnsavedEdits
+            value={text}
+            saved={saved}
+            onDiscard={() => {
+              clearText(saved)
+              setError(null)
+            }}
+            onRestore={setText}
+          />
+        )}
         <TextField
           label={label}
           inputMode="numeric"

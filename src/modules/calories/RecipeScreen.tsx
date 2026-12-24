@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FoodWeight, Recipe } from '@/shared/db'
-import { Link, navigate } from '@/shared/lib/router'
+import { leaveTo, Link } from '@/shared/lib/router'
 import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { formatNumber, plural } from '@/shared/lib/text'
 import { canKeepScreenOn, useScreenOn } from '@/shared/lib/useScreenOn'
@@ -10,7 +10,7 @@ import { BatchList } from './BatchList'
 import { scaledPortion, scaleRecipe, useCooking } from './cooking'
 import { CookingIngredients } from './CookingIngredients'
 import { kcalByWeight } from './data'
-import { showMealSaved } from './feedback'
+import { showEaten } from './feedback'
 import { PortionTotals } from './PortionTotals'
 import { deleteRecipe, eatFromRecipe, MAX_SERVINGS, prepareBatch } from './recipes'
 import { addRecipesToShopping } from './shopping'
@@ -28,10 +28,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
 
   async function eat() {
     if (isRepeatTap(`calories.eat-recipe:${recipe.id}`)) return
-    const eaten = await eatFromRecipe(recipe, today, portion)
-    // Prepared before the recipe was changed, or in another amount: not the calories on this screen.
-    const isOlder = eaten.kcal !== kcalByWeight(portion)
-    showMealSaved(today, isOlder ? { ...eaten, name: `${eaten.name}, ${formatNumber(eaten.kcal)} kcal, da marmita pronta` } : eaten)
+    showEaten(today, await eatFromRecipe(recipe, today, portion), kcalByWeight(portion))
   }
 
   async function shop() {
@@ -41,7 +38,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
   }
 
   async function remove() {
-    navigate('/calorias/receitas', { replace: true })
+    leaveTo('/calorias/receitas')
     const undo = await deleteRecipe(recipe.id)
     if (undo) showToast('Receita excluída', { undo })
   }

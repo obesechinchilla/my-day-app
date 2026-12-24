@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { Recipe, RecipeIngredient } from '@/shared/db'
 import { newId } from '@/shared/lib/id'
-import { navigate } from '@/shared/lib/router'
+import { leaveTo, navigate } from '@/shared/lib/router'
 import { decimalText, formatNumber } from '@/shared/lib/text'
 import { forgetDraft, useDraft } from '@/shared/lib/useDraft'
 import { Button, clearToasts, PageHeader, PlusIcon, Sheet, showToast, TextArea, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
@@ -14,6 +14,10 @@ import { blankRecipe, draftPortion, MAX_RECIPE_GRAMS, saveRecipe, toRecipeDraft,
 import { formatGrams } from './shopping'
 
 const ingredientDraftKey = (id: string) => `calories.ingredient.${id}`
+/** Each recipe has its own, so an ingredient left half typed never shows up in another one. */
+const newIngredientKey = (recipeId: string) => ingredientDraftKey(`new.${recipeId}`)
+
+const EMPTY: FoodText = { name: '', grams: '', per100: '', macros: null }
 
 /** Edits left unsaved in an ingredient end when its recipe is saved. */
 const clearIngredientDrafts = (ingredients: RecipeIngredient[]) => ingredients.forEach(({ id }) => forgetDraft(ingredientDraftKey(id)))
@@ -23,6 +27,9 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [draft, setDraft, clearDraft] = useDraft(`calories.recipe.${recipe?.id ?? 'new'}`, initial)
   const [errors, setErrors] = useState<RecipeErrors>({})
   const [sheet, setSheet] = useState<{ ingredient?: RecipeIngredient } | null>(null)
+  /** Typed in the panel and not added. */
+  const [unfinished] = useDraft<FoodText>(newIngredientKey(draft.id), EMPTY)
+  const unfinishedName = unfinished.name.trim() || (unfinished.grams || unfinished.per100 ? 'um ingrediente' : '')
   const saving = useRef(false)
   const form = useRef<HTMLFormElement>(null)
   // The save button is far below the fields: without this, the errors would be out of sight.
@@ -48,8 +55,8 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       clearIngredientDrafts(draft.ingredients)
       // An undo of this editor, tapped now, would bring back a draft of what was just saved.
       clearToasts()
-      showToast('Receita salva')
-      navigate(`/calorias/receitas/${draft.id}`, { replace: true })
+      showToast(unfinishedName ? `Receita salva sem ${unfinishedName}, que não foi adicionado` : 'Receita salva')
+      leaveTo(`/calorias/receitas/${draft.id}`)
     } finally {
       saving.current = false
     }
@@ -57,11 +64,17 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
 
   function discard() {
     clearDraft(initial)
-    navigate(back, { replace: true })
+    leaveTo(back)
     showToast('Alterações descartadas', { undo: () => {
       setDraft(draft)
       navigate(recipe ? `${back}/editar` : `${back}/nova`)
     } })
+  }
+
+  function addIngredient() {
+    // Kept from now on, even empty: the ingredient left half typed is found by the id of this recipe.
+    if (!recipe) setDraft(draft)
+    setSheet({})
   }
 
   function putIngredient(ingredient: RecipeIngredient) {
@@ -127,10 +140,15 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
             className="w-full"
             data-invalid={errors.ingredients ? true : undefined}
             aria-describedby={errors.ingredients ? 'recipe-ingredients-error' : undefined}
-            onClick={() => setSheet({})}
+            onClick={addIngredient}
           >
             Adicionar ingrediente
           </Button>
+          {unfinishedName && !sheet && (
+            <p role="status" className="mt-1.5 text-sm">
+              Falta adicionar {unfinishedName}: toque no botão acima para terminar.
+            </p>
+          )}
           {errors.ingredients && (
             <p id="recipe-ingredients-error" role="alert" className="text-danger mt-1.5 text-sm">
               {errors.ingredients}
@@ -169,13 +187,14 @@ export function RecipeEditor({ recipe }: { recipe?: Recipe }) {
         </div>
       </form>
       {sheet && (
-        <IngredientSheet key={sheet.ingredient?.id ?? 'new'} ingredient={sheet.ingredient} onSave={putIngredient} onRemove={removeIngredient} onClose={() => setSheet(null)} />
+        <IngredientSheet key={sheet.ingredient?.id ?? 'new'} recipeId={draft.id} ingredient={sheet.ingredient} onSave={putIngredient} onRemove={removeIngredient} onClose={() => setSheet(null)} />
       )}
     </div>
   )
 }
 
 interface IngredientSheetProps {
+  recipeId: string
   /** Without it, adds one after another until closed. */
   ingredient?: RecipeIngredient
   onSave: (ingredient: RecipeIngredient) => void
@@ -183,13 +202,11 @@ interface IngredientSheetProps {
   onClose: () => void
 }
 
-const EMPTY: FoodText = { name: '', grams: '', per100: '', macros: null }
-
-function IngredientSheet({ ingredient, onSave, onRemove, onClose }: IngredientSheetProps) {
+function IngredientSheet({ recipeId, ingredient, onSave, onRemove, onClose }: IngredientSheetProps) {
   const initial: FoodText = ingredient
     ? { name: ingredient.name, grams: decimalText(ingredient.grams), per100: decimalText(ingredient.kcalPer100g), macros: ingredient.macrosPer100g }
     : EMPTY
-  const [text, setText, clearText] = useDraft(ingredientDraftKey(ingredient?.id ?? 'new'), initial)
+  const [text, setText, clearText] = useDraft(ingredient ? ingredientDraftKey(ingredient.id) : newIngredientKey(recipeId), initial)
   const [error, setError] = useState<FoodError | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [added, setAdded] = useState<string | null>(null)

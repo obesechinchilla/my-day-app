@@ -20,7 +20,7 @@ import {
   TONES,
 } from '@/shared/ui'
 import { getGoal, listMeals, MAX_KCAL, mealKey, mealsForNow, parseKcal, setGoal, totalKcal, totalMacros } from './data'
-import { showMealSaved } from './feedback'
+import { showEaten } from './feedback'
 import { GoalBar } from './GoalBar'
 import { GoalSheet } from './GoalSheet'
 import { MacroList } from './MacroList'
@@ -129,6 +129,7 @@ function DayTotal({ meals }: { meals: Meal[] | undefined }) {
       </div>
       {editing && (
         <GoalSheet
+          draftKey="calories.goal"
           title="Meta diária de calorias"
           label="Meta (kcal)"
           goal={goal}
@@ -158,7 +159,7 @@ function RepeatMeals({ day }: { day: Day }) {
 
   async function repeat(meal: Meal) {
     if (isRepeatTap(`calories.repeat:${mealKey(meal)}`)) return
-    showMealSaved(day, await repeatMeal(meal, day))
+    showEaten(day, await repeatMeal(meal, day), meal.kcal)
   }
 
   return (

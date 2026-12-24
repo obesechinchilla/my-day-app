@@ -382,6 +382,12 @@ const USDA: Row[] = [
   ['Whey protein em pó', 352, 6.3, 78.1, 1.6], // 173180
 ]
 
+/** No energy, so nothing to look up. For bread and other recipes. */
+const PLAIN: Row[] = [
+  ['Água', 0, 0, 0, 0],
+  ['Sal', 0, 0, 0, 0],
+]
+
 /** Suggested before the others. Names must be in the lists above. */
 export const EVERYDAY = new Set([
   'Arroz branco cozido', 'Feijão-carioca cozido', 'Feijão-preto cozido', 'Macarrão cozido', 'Pão francês', 'Pão de forma integral', 'Pão de fermentação natural',
@@ -391,7 +397,7 @@ export const EVERYDAY = new Set([
   'Cenoura crua', 'Azeite de oliva', 'Óleo de soja', 'Manteiga com sal', 'Aveia em flocos',
 ])
 
-export const FOODS = [...TACO, ...USDA].map(([name, kcalPer100g, carbs, protein, fat]) => ({
+export const FOODS = [...TACO, ...USDA, ...PLAIN].map(([name, kcalPer100g, carbs, protein, fat]) => ({
   name,
   kcalPer100g,
   macrosPer100g: { carbs, protein, fat },

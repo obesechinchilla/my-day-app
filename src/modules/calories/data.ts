@@ -46,8 +46,13 @@ const sumMacros = (items: Macros[]): Macros => {
   return { carbs: total('carbs'), protein: total('protein'), fat: total('fat') }
 }
 
-const exactMacros = ({ grams, macrosPer100g: m }: FoodWeight): Macros | null =>
-  m && { carbs: (m.carbs * grams) / 100, protein: (m.protein * grams) / 100, fat: (m.fat * grams) / 100 }
+const NO_MACROS: Macros = { carbs: 0, protein: 0, fat: 0 }
+
+/** What has no calories, like water and salt, has no macros either, even when they were not given. */
+const exactMacros = ({ grams, kcalPer100g, macrosPer100g }: FoodWeight): Macros | null => {
+  const m = macrosPer100g ?? (kcalPer100g === 0 ? NO_MACROS : null)
+  return m && { carbs: (m.carbs * grams) / 100, protein: (m.protein * grams) / 100, fat: (m.fat * grams) / 100 }
+}
 
 /** Not rounded. Macros are null when any food has none, so a partial sum never looks complete. */
 export function sumFoods(foods: FoodWeight[]): { grams: number; kcal: number; macros: Macros | null } {
