@@ -144,6 +144,24 @@ export function findExercises(text: string, own: string[], limit = 5): string[] 
   return seen.has(typed) ? [] : found.slice(0, limit).map(({ name }) => name)
 }
 
+/** First words that say how it is done, not which muscle works. */
+const VAGUE = new Set(['cadeira', 'mesa', 'elevacao', 'extensao'])
+const firstWord = (name: string) => normalize(name).split(/\s+/)[0]!
+
+/**
+ * Before anything is typed: the same movement done another way when there is one to replace ("Supino reto"
+ * gives the other presses), else the latest used. The user's own come first.
+ */
+export function suggestExercises(own: string[], like?: string): string[] {
+  if (like === undefined || VAGUE.has(firstWord(like))) return own
+  const seen = new Set([normalize(like)])
+  const similar = [...own, ...EXERCISES].filter((name) => {
+    const key = normalize(name)
+    return firstWord(name) === firstWord(like) && !seen.has(key) && seen.add(key)
+  })
+  return similar.length ? similar : own
+}
+
 const LISTED = new Set(EXERCISES.map(normalize))
 /** Words that many exercises share, so they say nothing about which one it is. */
 const EQUIPMENT = new Set(['barra', 'halteres', 'halter', 'maquina', 'polia', 'corda', 'para', 'casa'])

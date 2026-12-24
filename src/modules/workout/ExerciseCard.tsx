@@ -1,6 +1,6 @@
 import type { SessionExercise, SessionSet } from '@/shared/db'
 import { Link } from '@/shared/lib/router'
-import { Button, ClockIcon, MinusIcon, PlusIcon, showToast } from '@/shared/ui'
+import { Button, ClockIcon, IconButton, MinusIcon, MoreIcon, PlusIcon, showToast } from '@/shared/ui'
 import { addSet, formatSets, removeLastSet, updateSet } from './data'
 import { formatClock } from './rest'
 import { SET_COLUMNS } from './setColumns'
@@ -16,11 +16,13 @@ interface ExerciseCardProps {
   exercise: SessionExercise
   previous?: SessionSet[]
   onMarked: (setId: string, done: boolean, restSeconds: number | null) => void
+  /** Opens the choice of another exercise; missing when the workout is over. */
+  onSwap?: () => void
   /** Rest of this exercise, to start with a tap; missing when the workout is over. */
   rest?: { seconds: number; start: () => void }
 }
 
-export function ExerciseCard({ sessionId, exercise, previous, onMarked, rest }: ExerciseCardProps) {
+export function ExerciseCard({ sessionId, exercise, previous, onMarked, onSwap, rest }: ExerciseCardProps) {
   const { exerciseId, name, sets } = exercise
 
   async function removeSet() {
@@ -57,6 +59,7 @@ export function ExerciseCard({ sessionId, exercise, previous, onMarked, rest }: 
         >
           Ver histórico
         </Link>
+        {onSwap && <IconButton label={`Trocar ou tirar ${name}`} icon={MoreIcon} aria-haspopup="dialog" className="-mx-2" onClick={onSwap} />}
       </div>
       {previous && <p className="text-muted">Última vez: {formatSets(previous)}</p>}
       <div aria-hidden="true" className={`${SET_COLUMNS} text-muted mt-2 mb-1 text-center text-sm font-semibold`}>

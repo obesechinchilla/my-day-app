@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import type { WorkoutSession } from '@/shared/db'
+import { useEffect, useState } from 'react'
+import type { SessionExercise, WorkoutSession } from '@/shared/db'
 import { formatDay } from '@/shared/lib/dates'
 import { keepPlace } from '@/shared/lib/keepPlace'
 import { navigate } from '@/shared/lib/router'
@@ -7,19 +7,18 @@ import { plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useScreenOn } from '@/shared/lib/useScreenOn'
 import { useToday } from '@/shared/lib/useToday'
-import { Button, CheckIcon, PageHeader, showToast, TrashIcon } from '@/shared/ui'
+import { Button, CheckIcon, PageHeader, PlusIcon, showToast, TrashIcon } from '@/shared/ui'
 import { bringBack, offerWaiting } from './bringBack'
-import { countDone, countSets, deleteSession, finishWorkout, getScreenOn, previousSets, reopenWorkout } from './data'
+import { countDone, countSets, deleteSession, finishWorkout, getScreenOn, reopenWorkout, setsBefore } from './data'
 import { ExerciseCard } from './ExerciseCard'
+import { ExerciseSheet } from './ExerciseSheet'
 import { RestBar, useRest } from './RestBar'
 
 /** A workout in progress, or a finished one to look at and correct. Every change is saved at once. */
 export function SessionScreen({ session }: { session: WorkoutSession }) {
   const today = useToday()
-  const previous = useLiveQuery(
-    () => previousSets(session.exercises.map((e) => ({ id: e.exerciseId, name: e.name })), session.startedAt),
-    session.id,
-  )
+  const previous = useLiveQuery(() => setsBefore(session.id), session.id)
+  const [changing, setChanging] = useState<{ exercise?: SessionExercise } | null>(null)
   const rest = useRest(session.id)
   const inProgress = session.finishedAt === null
   useEffect(() => keepPlace(`/academia/treino/${session.id}`, inProgress), [session.id, inProgress])
@@ -78,6 +77,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
             exercise={exercise}
             previous={previous?.get(exercise.exerciseId)}
             onMarked={handleMarked}
+            onSwap={inProgress ? () => setChanging({ exercise }) : undefined}
             rest={
               inProgress && rest.settings
                 ? { seconds: exercise.restSeconds ?? rest.settings.seconds, start: () => rest.start(undefined, exercise.restSeconds) }
@@ -86,6 +86,11 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
           />
         ))}
       </ul>
+      {inProgress && (
+        <Button variant="secondary" icon={PlusIcon} aria-haspopup="dialog" className="mt-3 w-full md:w-auto" onClick={() => setChanging({})}>
+          Adicionar exercício
+        </Button>
+      )}
       <div className="mt-6 grid gap-2 md:max-w-sm">
         {inProgress && (
           <Button icon={CheckIcon} className="min-h-14 text-lg" onClick={finish}>
@@ -96,6 +101,7 @@ export function SessionScreen({ session }: { session: WorkoutSession }) {
           {inProgress ? 'Descartar treino' : 'Excluir treino'}
         </Button>
       </div>
+      {changing && inProgress && <ExerciseSheet session={session} exercise={changing.exercise} onClose={() => setChanging(null)} />}
     </>
   )
 }

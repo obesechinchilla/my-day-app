@@ -251,7 +251,23 @@ export async function previousSets(
   return found
 }
 
-/** Copies the plan, each set prefilled with what was last used, else with the plan's values. */
+/** What was done before in the exercises that a workout has now, which may change along the way. */
+export async function setsBefore(sessionId: string): Promise<Map<string, SessionSet[]>> {
+  const session = await getSession(sessionId)
+  return session ? previousSets(session.exercises.map((e) => ({ id: e.exerciseId, name: e.name })), session.startedAt) : new Map()
+}
+
+/** New sets, each prefilled with what was last used, else with the values given. */
+export function fillSets({ sets, reps, load }: Pick<PlanExercise, 'sets' | 'reps' | 'load'>, last: SessionSet[] = []): SessionSet[] {
+  // One blank load among others was forgotten; all blank means it was done without load.
+  const usualLoad = last.length && last.every((s) => s.load === null) ? null : load
+  return Array.from({ length: sets }, (_, i) => {
+    const used = last[i] ?? last.at(-1)
+    return { reps: used?.reps ?? reps, load: used?.load ?? usualLoad, rir: null, done: false }
+  })
+}
+
+/** Copies the plan. */
 export function buildSession(plan: WorkoutPlan, previous: Map<string, SessionSet[]>): WorkoutSession {
   return {
     id: newId(),
@@ -260,16 +276,12 @@ export function buildSession(plan: WorkoutPlan, previous: Map<string, SessionSet
     day: today(),
     startedAt: nowIso(),
     finishedAt: null,
-    exercises: plan.exercises.map((e) => {
-      const last = previous.get(e.id) ?? []
-      // One blank load among others was forgotten; all blank means it was done without load.
-      const planLoad = last.length && last.every((s) => s.load === null) ? null : e.load
-      const sets = Array.from({ length: e.sets }, (_, i) => {
-        const used = last[i] ?? last.at(-1)
-        return { reps: used?.reps ?? e.reps, load: used?.load ?? planLoad, rir: null, done: false }
-      })
-      return { exerciseId: e.id, name: e.name, restSeconds: e.restSeconds, sets }
-    }),
+    exercises: plan.exercises.map((e) => ({
+      exerciseId: e.id,
+      name: e.name,
+      restSeconds: e.restSeconds,
+      sets: fillSets(e, previous.get(e.id)),
+    })),
   }
 }
 
