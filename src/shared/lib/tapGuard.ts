@@ -30,3 +30,24 @@ export function forgetTaps(): void {
   last.clear()
   lastRow = null
 }
+
+const DEAF_MS = 400
+let deafUntil = 0
+
+/**
+ * For when a screen or a panel goes away with a tap: the second tap of a double tap would land on
+ * whatever is now under the finger. Keys still work: their clicks have no `detail`.
+ */
+export function ignoreTaps(): void {
+  deafUntil = Date.now() + DEAF_MS
+}
+
+document.addEventListener(
+  'click',
+  (event) => {
+    if (!event.isTrusted || event.detail === 0 || Date.now() >= deafUntil) return
+    event.preventDefault()
+    event.stopPropagation()
+  },
+  { capture: true },
+)

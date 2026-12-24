@@ -49,7 +49,10 @@ function ToastItem({ toast: { id, message, undo, waits }, latest }: { toast: Toa
   return (
     <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md flex-wrap items-center justify-end gap-x-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
       {/* With very large text, "Desfazer" goes to its own line instead of off the screen. */}
-      <span className="line-clamp-3 min-w-20 grow basis-20 py-2 pr-2 text-sm font-medium break-words">{message}</span>
+      <span className="min-w-20 grow basis-20 py-2 pr-2 text-sm font-medium">
+        {/* The padding stays outside, or part of a fourth line would show in it. */}
+        <span className="line-clamp-3 break-words">{message}</span>
+      </span>
       {undo && (
         <button
           type="button"

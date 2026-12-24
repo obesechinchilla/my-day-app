@@ -6,6 +6,8 @@ import { playRewardSound } from './sound'
 
 interface Reward {
   id: string
+  /** What it is for. */
+  events: string[]
   xp: number
   level: number | null
   achievements: string[]
@@ -36,9 +38,15 @@ export function Rewards() {
     if (!before) return
     const now = Date.now()
     const fresh = events.filter((e) => !before.ids.has(e.id) && now - Date.parse(e.at) < RECENT_MS)
-    if (fresh.length === 0) return
+    if (fresh.length === 0) {
+      // Undone while still on screen: there is nothing to celebrate any more.
+      const now = new Set(events.map((e) => e.id))
+      setReward((shown) => (shown?.events.some((id) => !now.has(id)) ? null : shown))
+      return
+    }
     const next: Reward = {
       id: `${fresh[0]!.id}@${now}`,
+      events: fresh.map((e) => e.id),
       xp: fresh.reduce((sum, e) => sum + (progress.xpByEvent.get(e.id) ?? 0), 0),
       level: progress.level > before.level ? progress.level : null,
       achievements: unlocked.filter((a) => !before.unlocked.has(a.id)).map((a) => a.title),

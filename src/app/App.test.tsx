@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createBackup, db } from '@/shared/db'
-import { recordAction } from '@/shared/gamification'
+import { recordAction, undoAction } from '@/shared/gamification'
 import { nowIso } from '@/shared/lib/dates'
 import { navigate } from '@/shared/lib/router'
 import { showToast, ToastHost } from '@/shared/ui'
@@ -158,4 +158,13 @@ it('contains a failing screen and recovers on navigation', () => {
   expect(screen.getByText('Esta parte não abriu')).toBeVisible()
   rerender(<ErrorBoundary resetKey="b"><p>Tudo certo</p></ErrorBoundary>)
   expect(screen.getByText('Tudo certo')).toBeVisible()
+})
+
+it('takes the reward away when what it was for is undone', async () => {
+  render(<App />)
+  await screen.findByText(/de 100 XP/)
+  await recordAction({ id: 'notes.create', moduleId: 'notes', xp: 5, dailyLimit: 3 } as Parameters<typeof recordAction>[0], 'n1')
+  expect(await screen.findByText('+5 XP')).toBeInTheDocument()
+  await undoAction({ id: 'notes.create' } as Parameters<typeof undoAction>[0], 'n1')
+  await waitFor(() => expect(screen.queryByText('+5 XP')).toBeNull())
 })

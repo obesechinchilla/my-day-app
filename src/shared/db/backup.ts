@@ -2,7 +2,7 @@ import { nowIso, today } from '@/shared/lib/dates'
 import { db } from './database'
 import { migrateDump, schemaVersion, type Dump } from './migrations'
 import { setSetting } from './settings'
-import { TABLE_NAMES, TABLES } from './tables'
+import { isUnfinished, TABLE_NAMES, TABLES } from './tables'
 
 const FORMAT = 'daily-app-backup'
 
@@ -21,7 +21,7 @@ export const LAST_BACKUP_KEY = 'app.lastBackupAt'
 export async function createBackup(): Promise<Backup> {
   const tables: Dump = {}
   await db.transaction('r', db.tables, async () => {
-    for (const name of TABLE_NAMES) tables[name] = await db.table(name).toArray()
+    for (const name of TABLE_NAMES) tables[name] = (await db.table(name).toArray()).filter((row) => !isUnfinished(name, row))
   })
   return { format: FORMAT, schemaVersion: schemaVersion(), exportedAt: nowIso(), tables }
 }
@@ -54,13 +54,13 @@ export function parseBackup(text: string): Backup {
 }
 
 /**
- * Replaces all data in one transaction: either everything is imported or nothing changes.
+ * Replaces all data in one transaction: either everything is imported or nothing changes. What is still being written stays.
  * With `fromFile`, that file counts as the last copy.
  */
 export async function restoreBackup(backup: Backup, { fromFile = false } = {}): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     for (const name of TABLE_NAMES) {
-      await db.table(name).clear()
+      await db.table(name).filter((row) => !isUnfinished(name, row)).delete()
       await db.table(name).bulkPut(backup.tables[name] ?? [])
     }
     if (fromFile && !Number.isNaN(Date.parse(backup.exportedAt))) await setSetting(LAST_BACKUP_KEY, backup.exportedAt)

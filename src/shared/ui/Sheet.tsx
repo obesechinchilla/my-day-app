@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { ignoreTaps } from '@/shared/lib/tapGuard'
 import { IconButton } from './Button'
 import { FAILED_SAVE, failedInSheet } from './failedSave'
 import { CloseIcon } from './icons'
@@ -61,7 +62,10 @@ export function Sheet({ title, onClose, children }: SheetProps) {
     failedInSheet.set(false)
     dialog.showModal()
     const unfollow = followVisibleArea(dialog)
-    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    const field = dialog.querySelector<HTMLElement>('[data-autofocus]')
+    field?.focus()
+    // A text left unfinished goes on from its end.
+    if (field instanceof HTMLTextAreaElement) field.setSelectionRange(field.value.length, field.value.length)
     const cancel = (event: Event) => {
       if (event.target !== dialog) return
       event.preventDefault()
@@ -72,6 +76,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       unfollow()
       dialog.removeEventListener('cancel', cancel)
       dialog.close()
+      ignoreTaps()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
       keepFocus()
     }

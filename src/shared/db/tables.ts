@@ -491,5 +491,11 @@ export const TABLES = {
   },
 } satisfies Record<string, TableDef>
 
+/** Owner of the images of a note not saved yet. */
+export const CAPTURE_ID = 'capture'
+
+/** Part of something still being written on this device, like the drafts of texts: it stays out of the copies. */
+export const isUnfinished = (table: TableName, row: unknown): boolean => table === 'noteImages' && (row as NoteImage).noteId === CAPTURE_ID
+
 export type TableName = keyof typeof TABLES
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[]

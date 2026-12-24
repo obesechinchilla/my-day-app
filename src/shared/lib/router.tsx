@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes } from 'react'
+import { ignoreTaps } from './tapGuard'
 
 /** Small hash router: works offline and on any static host, and the phone's back button works. */
 function subscribe(notify: () => void) {
@@ -22,6 +23,8 @@ function goBack() {
   window.history.back()
 }
 
+let isLeaving = false
+
 let isReplacing = false
 let replacedFrom: unknown
 
@@ -30,6 +33,8 @@ window.addEventListener('hashchange', () => {
   if (!window.history.state) window.history.replaceState({ from: isReplacing ? replacedFrom : shown }, '')
   isReplacing = false
   isGoingBack = false
+  if (isLeaving) ignoreTaps()
+  isLeaving = false
   shown = currentPath()
 })
 
@@ -44,6 +49,13 @@ export function navigate(path: string, options: { replace?: boolean } = {}) {
     replacedFrom = previousPath()
     window.location.replace(`#${path}`)
   } else window.location.hash = path
+}
+
+/** After an action that ends the screen, such as saving or deleting. Takes its place in the history, and ignores taps for a moment. */
+export function leaveTo(path: string) {
+  isLeaving = path !== currentPath()
+  if (isLeaving) ignoreTaps()
+  navigate(path, { replace: true })
 }
 
 export function Link({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
