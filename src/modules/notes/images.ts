@@ -1,10 +1,10 @@
-import { db, type NoteImage } from '@/shared/db'
+import { CAPTURE_ID, db, type NoteImage } from '@/shared/db'
 import { nowIso } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { decrypt, encrypt, type LockKey } from './secret'
 
 /** Owner of the images of a note still being written in the quick capture. */
-export const CAPTURE = 'capture'
+export const CAPTURE = CAPTURE_ID
 
 export interface OpenImage {
   id: string

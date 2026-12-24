@@ -101,7 +101,9 @@ export function obsidianUrl(note: Note): string {
   const heading = describeNote(note).heading.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ').trim()
   const name = Array.from(heading).slice(0, 80).join('')
   const tags = note.tags.map((tag) => `  - "${tag.replace(/["\\]/g, '').replace(/\s+/g, '-')}"\n`).join('')
-  const content = (tags && `---\ntags:\n${tags}---\n\n`) + imagesAsWords(note.body).trim()
+  const title = note.title.trim()
+  // A name was cut, or lost some characters: the whole title goes in the note.
+  const content = (tags && `---\ntags:\n${tags}---\n\n`) + [title !== name && title && `# ${title}`, imagesAsWords(note.body).trim()].filter(Boolean).join('\n\n')
   return `obsidian://new?name=${encode(name || 'Nota')}&content=${encode(content)}`
 }
 

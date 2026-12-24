@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
@@ -20,6 +20,9 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
   const [tags, setTags, clearTags] = useDraft('notes.capture.tags', '')
   const [failed, setFailed] = useState(false)
   const saving = useRef(false)
+  const [waiting, setWaiting] = useState(false)
+  /** Images on their way: big photos take some seconds. */
+  const adding = useRef(Promise.resolve())
   const known = useLiveQuery(listTags)
   const images = useLiveQuery(() => listImages(CAPTURE)) ?? []
   const isEmpty = !text.trim() && !title.trim() && !images.length
@@ -44,10 +47,16 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
     setTags((now) => addTag(saved.tags, now).join(', '))
   }
 
-  const add = (files: File[]) =>
-    addFiles(files, async (src) => {
-      await addImage(CAPTURE, src)
-    })
+  const add = (files: File[]) => {
+    adding.current = Promise.all([adding.current, addFiles(files, async (src) => void (await addImage(CAPTURE, src)))]).then(() => {})
+    return adding.current
+  }
+
+  /** What is on screen now, also for a save that waited. */
+  const latest = useRef({ title, text, chosen })
+  useEffect(() => {
+    latest.current = { title, text, chosen }
+  })
 
   async function remove(id: string) {
     const undo = await removeImage(id)
@@ -58,7 +67,12 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
     if (isEmpty || saving.current) return
     saving.current = true
     try {
-      const note = await createNote(text, { title, tags: chosen, captured: images.map((i) => i.id) })
+      // Late photos would go to the next note.
+      setWaiting(true)
+      await adding.current
+      const captured = (await listImages(CAPTURE)).map((i) => i.id)
+      const now = latest.current
+      const note = await createNote(now.text, { title: now.title, tags: now.chosen, captured })
       clearTitle('')
       clearText('')
       clearTags('')
@@ -68,6 +82,7 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
       setFailed(true)
     } finally {
       saving.current = false
+      setWaiting(false)
     }
   }
 
@@ -130,7 +145,7 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
         </div>
       )}
       <Button type="submit" disabled={isEmpty}>
-        Salvar
+        {waiting ? 'Salvando' : 'Salvar'}
       </Button>
     </form>
   )

@@ -1,5 +1,6 @@
-import { use, useState, type FocusEvent, type FormEvent } from 'react'
+import { use, useEffect, useRef, type FocusEvent, type FormEvent } from 'react'
 import { normalize } from '@/shared/lib/text'
+import { useDraft } from '@/shared/lib/useDraft'
 import { CloseIcon, PlusIcon, TextField } from '@/shared/ui'
 import { addTag } from './data'
 import { TagLooks, useTagLook } from './tagLooks'
@@ -8,8 +9,14 @@ import { TagSymbol } from './TagSymbol'
 const MAX_SUGGESTIONS = 6
 const CHIP = 'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-4 text-sm font-semibold'
 
-export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
-  const [text, setText] = useState('')
+interface TagEditorProps {
+  noteId: string
+  tags: string[]
+  onChange: (tags: string[]) => void
+}
+
+export function TagEditor({ noteId, tags, onChange }: TagEditorProps) {
+  const [text, setText, clearText] = useDraft(`notes.tag.${noteId}`, '')
   const known = use(TagLooks).map((tag) => tag.name)
   const look = useTagLook()
 
@@ -20,10 +27,19 @@ export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags:
     .slice(0, MAX_SUGGESTIONS)
 
   function add(value: string) {
-    setText('')
+    clearText('')
     const next = addTag(tags, value)
     if (next.length > tags.length) onChange(next)
   }
+
+  // Going back leaves the screen without leaving the field first.
+  const leave = useRef(() => {})
+  useEffect(() => {
+    leave.current = () => {
+      if (text.trim()) add(text)
+    }
+  })
+  useEffect(() => () => leave.current(), [])
 
   return (
     <form

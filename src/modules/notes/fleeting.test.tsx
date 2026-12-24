@@ -174,3 +174,10 @@ it('makes the Obsidian address of a name cut at an emoji', async () => {
   const note = await createNote('a'.repeat(79) + '😀 resto \ud83d')
   expect(new URL(obsidianUrl(note)).searchParams.get('name')).toBe('a'.repeat(79) + '😀')
 })
+
+it('takes the whole title to Obsidian when its name was cut', async () => {
+  const title = 'Série: ' + 'azul '.repeat(20).trim()
+  const url = new URL(obsidianUrl(await createNote('texto', { title, tags: [] })))
+  expect(url.searchParams.get('content')).toBe(`# ${title}\n\ntexto`)
+  expect(new URL(obsidianUrl(await createNote('texto', { title: 'Curto', tags: [] }))).searchParams.get('content')).toBe('texto')
+})

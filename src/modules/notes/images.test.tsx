@@ -116,3 +116,42 @@ it('still shows an image whose mark was erased from the text, and tells when one
   expect(await screen.findByText('Não deu para abrir esta imagem.')).toBeVisible()
   expect(await removeImage('nada')).toBeNull()
 })
+
+it('waits for photos still loading, so none goes to the next note', async () => {
+  let finish: (src: string) => void = () => {}
+  vi.mocked(readImage).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  const user = userEvent.setup()
+  const onDone = vi.fn()
+  render(<QuickCapture onDone={onDone} />)
+  await user.type(screen.getByLabelText('Nota'), 'praia')
+  await user.upload(screen.getByLabelText('Escolher imagens'), photo())
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByRole('button', { name: 'Salvando' })).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Nota'), ' cedo')
+  expect(onDone).not.toHaveBeenCalled()
+  finish(SRC)
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce())
+  const [note] = await listNotes()
+  expect(note!.body).toMatch(/^praia cedo\n\n!\[]\(imagem:/)
+  expect([await listImages(note!.id), await listImages(CAPTURE)].map((l) => l.length)).toEqual([1, 0])
+})
+
+it('leaves the photo of an unfinished note out of the copy, and on the device', async () => {
+  await createNote('salva')
+  await addImage(CAPTURE, SRC)
+  const copy = await createBackup()
+  expect(copy.tables.noteImages).toEqual([])
+  await restoreBackup(copy)
+  expect(await listImages(CAPTURE)).toHaveLength(1)
+})
+
+it('keeps a tag half typed when the phone goes back, and writes at the end', async () => {
+  const note = await createNote('Começo')
+  const user = userEvent.setup()
+  const page = render(<Screen path={[note.id]} />)
+  await user.click(await screen.findByRole('button', { name: 'Editar nota' }))
+  await user.keyboard(' e fim')
+  await user.type(screen.getByLabelText('Tags (opcional)'), 'escultura')
+  page.unmount()
+  await waitFor(async () => expect(await getNote(note.id)).toMatchObject({ body: 'Começo e fim', tags: ['escultura'] }))
+})

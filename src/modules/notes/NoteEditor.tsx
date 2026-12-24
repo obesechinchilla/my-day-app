@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Note, NoteSecret } from '@/shared/db'
-import { Link, navigate } from '@/shared/lib/router'
+import { leaveTo, Link } from '@/shared/lib/router'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
 import {
@@ -112,7 +112,7 @@ function OpenedNote({ note, secret, lockKey }: { note: Note; secret: NoteSecret;
 }
 
 async function remove(id: string) {
-  navigate('/notas', { replace: true })
+  leaveTo('/notas')
   const undo = await deleteNote(id)
   if (undo) showToast('Nota excluída', { undo })
 }
@@ -127,7 +127,11 @@ function Editor({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
   const textArea = useRef<HTMLTextAreaElement>(null)
   const isAsked = useRef(false)
   useEffect(() => {
-    if (writing && isAsked.current) textArea.current?.focus()
+    const field = textArea.current
+    if (!writing || !isAsked.current || !field) return
+    field.focus()
+    // Most of what is added to a note goes after the rest.
+    field.setSelectionRange(field.value.length, field.value.length)
   }, [writing])
   // A field typed in is shown from here, not from `note`, so saving never moves the cursor.
   const [typed, setTyped] = useState<NoteChanges>({})
@@ -286,7 +290,7 @@ function Editor({ note, lockKey }: { note: Note; lockKey?: LockKey }) {
             <ImageField images={images ?? []} onAdd={add} onRemove={removePicture} />
             {inText.size > 0 && <p className="text-muted text-sm">No texto, ![](imagem:…) marca o lugar de cada imagem.</p>}
           </div>
-          <TagEditor tags={fields.tags} onChange={(tags) => change({ tags })} />
+          <TagEditor noteId={note.id} tags={fields.tags} onChange={(tags) => change({ tags })} />
         </div>
       ) : (
         <article className="grid gap-3">
