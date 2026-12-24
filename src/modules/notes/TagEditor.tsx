@@ -1,19 +1,21 @@
-import { useState, type FocusEvent, type FormEvent } from 'react'
+import { use, useState, type FocusEvent, type FormEvent } from 'react'
 import { normalize } from '@/shared/lib/text'
-import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { CloseIcon, PlusIcon, TextField } from '@/shared/ui'
-import { addTag, collectTags, listNotes } from './data'
+import { addTag } from './data'
+import { TagLooks, useTagLook } from './tagLooks'
+import { TagSymbol } from './TagSymbol'
 
 const MAX_SUGGESTIONS = 6
 const CHIP = 'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-4 text-sm font-semibold'
 
 export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState('')
-  const notes = useLiveQuery(listNotes)
+  const known = use(TagLooks).map((tag) => tag.name)
+  const look = useTagLook()
 
   const used = new Set(tags.map(normalize))
   const typed = normalize(text.replace(/^[#\s]+/, ''))
-  const suggestions = collectTags(notes ?? [])
+  const suggestions = known
     .filter((tag) => !used.has(normalize(tag)) && normalize(tag).includes(typed))
     .slice(0, MAX_SUGGESTIONS)
 
@@ -51,8 +53,9 @@ export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags:
                 type="button"
                 aria-label={`Remover tag ${tag}`}
                 onClick={() => onChange(tags.filter((t) => t !== tag))}
-                className={`${CHIP} bg-notes text-notes-ink`}
+                className={`${CHIP} ${look(tag).soft}`}
               >
+                <TagSymbol icon={look(tag).icon} />
                 <span className="truncate">{tag}</span>
                 <CloseIcon size={16} />
               </button>
@@ -72,7 +75,7 @@ export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags:
               onClick={() => add(tag)}
               className={`${CHIP} border-control text-ink border`}
             >
-              <PlusIcon size={16} />
+              {look(tag).icon ? <TagSymbol icon={look(tag).icon} /> : <PlusIcon size={16} />}
               <span className="truncate">{tag}</span>
             </button>
           ))}

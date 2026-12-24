@@ -4,11 +4,16 @@ import { createStore } from '@/shared/lib/store'
 import { normalize, plural } from '@/shared/lib/text'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { useToday } from '@/shared/lib/useToday'
-import { Button, EmptyState, LockIcon, PageHeader, PinIcon, TextField } from '@/shared/ui'
+import { Button, EmptyState, ImageIcon, LockIcon, PageHeader, PinIcon, TagIcon, TextField } from '@/shared/ui'
 import { collectTags, describeNote, findExcerpt, listNotes, searchNotes } from './data'
 import { formatInstant } from './formatInstant'
+import { imageIds } from './imageText'
 import { NoteEditor } from './NoteEditor'
 import { hoursToReview, isDue, reviewLabel, useNow } from './review'
+import { TagLooks, useTagLook } from './tagLooks'
+import { listTags } from './tags'
+import { TagsScreen } from './TagsScreen'
+import { TagSymbol } from './TagSymbol'
 
 const PAGE = 50
 const NO_FILTER = { query: '', tag: null as string | null, due: false, limit: PAGE }
@@ -17,19 +22,31 @@ const filterStore = createStore(NO_FILTER)
 
 export function Screen({ path }: { path: string[] }) {
   const id = path[0]
-  return id ? <NoteEditor key={id} id={id} /> : <NoteList />
+  const tags = useLiveQuery(listTags)
+  return <TagLooks value={tags ?? []}>{id === 'tags' ? tags && <TagsScreen /> : id ? <NoteEditor key={id} id={id} /> : <NoteList />}</TagLooks>
+}
+
+function ListHeader() {
+  return (
+    <PageHeader title="Notas Fugazes">
+      <Link to="/notas/tags" aria-label="Organizar tags" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full">
+        <TagIcon size={22} />
+      </Link>
+    </PageHeader>
+  )
 }
 
 function NoteList() {
   const notes = useLiveQuery(listNotes)
   const filter = filterStore.use()
   const now = useNow()
+  const look = useTagLook()
 
   if (!notes) return <PageHeader title="Notas Fugazes" />
   if (notes.length === 0) {
     return (
       <>
-        <PageHeader title="Notas Fugazes" />
+        <ListHeader />
         <EmptyState title="Nenhuma nota ainda">Toque no botão com o lápis, no canto da tela, para anotar a primeira ideia.</EmptyState>
       </>
     )
@@ -46,7 +63,7 @@ function NoteList() {
 
   return (
     <>
-      <PageHeader title="Notas Fugazes" />
+      <ListHeader />
       <TextField
         label="Buscar notas"
         hideLabel
@@ -76,9 +93,10 @@ function NoteList() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => filterStore.set({ ...filter, tag: active ? null : tag, limit: PAGE })}
-                className={`min-h-11 max-w-60 shrink-0 truncate rounded-full px-4 text-sm font-semibold ${active ? 'bg-notes-strong text-on-strong' : 'bg-notes text-notes-ink'}`}
+                className={`inline-flex min-h-11 max-w-60 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ${active ? look(tag).strong : look(tag).soft}`}
               >
-                {tag}
+                <TagSymbol icon={look(tag).icon} />
+                <span className="truncate">{tag}</span>
               </button>
             )
           })}
@@ -117,11 +135,18 @@ function NoteCard({ note, query }: { note: Note; query: string }) {
   const hours = hoursToReview(note, useNow())
   const { heading, preview } = describeNote(note)
   const excerpt = findExcerpt(note, query)
+  const look = useTagLook()
   return (
     <li className="min-w-0">
       <Link to={`/notas/${note.id}`} className="bg-surface rounded-card flex h-full flex-col p-4">
         <div className="flex items-start gap-2">
           <h2 className="line-clamp-2 min-w-0 flex-1 font-bold break-words">{heading}</h2>
+          {imageIds(note.body).length > 0 && (
+            <span className="text-muted shrink-0">
+              <ImageIcon size={18} />
+              <span className="sr-only">Com imagem</span>
+            </span>
+          )}
           {note.pinned && (
             <span className="text-notes-ink shrink-0">
               <PinIcon size={18} />
@@ -146,8 +171,9 @@ function NoteCard({ note, query }: { note: Note; query: string }) {
           <time className="inline-block first-letter:uppercase" dateTime={note.updatedAt}>{formatInstant(note.updatedAt, today)}</time>
           {hours !== null && <span>{reviewLabel(hours)}</span>}
           {note.tags.map((tag) => (
-            <span key={tag} className="bg-notes text-notes-ink max-w-full truncate rounded-full px-2.5 py-0.5 font-medium">
-              {tag}
+            <span key={tag} className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${look(tag).soft}`}>
+              <TagSymbol icon={look(tag).icon} size={14} />
+              <span className="truncate">{tag}</span>
             </span>
           ))}
         </p>

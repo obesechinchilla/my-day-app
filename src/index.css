@@ -43,6 +43,19 @@
   --color-essentials: light-dark(#ffd9e5, #451a2b);
   --color-essentials-strong: light-dark(#c2255c, #ff8fb3);
   --color-essentials-ink: light-dark(#7d1138, #ffc2d6);
+  /* Only for tags; the others come from the modules. */
+  --color-teal: light-dark(#c5efe9, #0e3835);
+  --color-teal-strong: light-dark(#0f766e, #4fd1c5);
+  --color-teal-ink: light-dark(#0b4f4a, #9eeae2);
+  --color-red: light-dark(#ffd5d0, #4a1c18);
+  --color-red-strong: light-dark(#c0352b, #ff9c93);
+  --color-red-ink: light-dark(#7f1d17, #ffc4be);
+  --color-brown: light-dark(#ecdccb, #3a2c20);
+  --color-brown-strong: light-dark(#8a5a33, #d3a67c);
+  --color-brown-ink: light-dark(#5a3616, #ecceb0);
+  --color-gray: light-dark(#dde3df, #2c3531);
+  --color-gray-strong: light-dark(#59665f, #a3b0a8);
+  --color-gray-ink: light-dark(#37423c, #d0d9d3);
   --color-sleep: light-dark(#e5daff, #30234d);
   --color-sleep-strong: light-dark(#7748cc, #b89cff);
   --color-sleep-ink: light-dark(#46248a, #dacbff);

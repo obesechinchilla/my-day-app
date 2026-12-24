@@ -35,6 +35,8 @@ export const WorkoutIcon = icon(<path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M2
 export const NotesIcon = icon(<path d="M5 4h14v10l-6 6H5ZM19 14h-6v6M9 9h6" />)
 export const SleepIcon = icon(<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10ZM15 4h4.500L15 9h4.500" />)
 export const StarIcon = icon(<path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.900-5.200 2.900 1-5.900L3.500 9.700l5.900-.8Z" />)
+export const TagIcon = icon(<path d="M3 3h9l9 9-9 9-9-9ZM8 8v.01" />)
+export const ImageIcon = icon(<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 9.5v.01M4 18l5-5 3 3 4-5 5 5.5" />)
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />)
 export const MinusIcon = icon(<path d="M5 12h14" />)
 export const CheckIcon = icon(<path d="m5 12.500 4.500 4.500L19 7.500" />)

@@ -21,7 +21,7 @@ Não fazer ainda: login, servidor, sincronização entre aparelhos, notificaçõ
 | Metas | `planner` | Tarefas do dia, com horário opcional; concluir; passar para amanhã. Metas de curto, médio e longo prazo com diário de avanços; a tarefa concluída conta como avanço da meta dela; até 3 em foco aparecem em "Hoje". Essentials: hábitos de todos os dias, com cartão próprio em "Hoje" para marcar e adicionar; um dia sem marcar não vira atraso |
 | Calorias | `calories` | Registrar refeição (nome, kcal, horário); total do dia contra uma meta; repetir refeição recente; água numa garrafa que enche até a meta |
 | Treino | `workout` | Fichas com exercícios, séries, repetições e carga; registrar treino vendo a carga anterior, com RIR opcional e descanso por exercício; registrar corrida e jiu-jitsu sem ficha |
-| Notas Fugazes | `notes` | Captura rápida com o texto em foco, título e tags opcionais; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |
+| Notas Fugazes | `notes` | Captura rápida com o texto em foco, título, tags e imagens opcionais; tags com cor e ícone, para criar, editar e excluir; Markdown; busca; fixar; travar com senha; revisar em até 48 horas para levar ao Obsidian ou descartar |
 | Sono | `sleep` | Registrar a noite à mão (hora de dormir e de acordar), uma por dia; gráfico de 7, 30 ou 90 dias com uma bolinha por noite, ligadas entre si; média do período, sem meta nem julgamento |
 
 A tela "Hoje" mostra nível, XP e sequência, um resumo de cada módulo e um botão de captura rápida de nota.

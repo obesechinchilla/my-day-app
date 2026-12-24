@@ -253,6 +253,28 @@ export interface Note {
   updatedAt: string
 }
 
+/** Look of a tag. Tags in use without a row have the default one. */
+export interface Tag {
+  /** The name without accents or capitals, which is how tags are compared. */
+  id: string
+  name: string
+  color: string
+  /** Key of a drawn icon, or an emoji. */
+  icon: string | null
+  createdAt: string
+}
+
+/** Kept as text, so it goes in the JSON copy and can be encrypted like the note. */
+export interface NoteImage {
+  id: string
+  /** Or `capture`, while its note is not saved. */
+  noteId: string
+  /** `data:image/...`. Empty while the note is locked. */
+  data: string
+  secret: NoteSecret | null
+  createdAt: string
+}
+
 export interface Setting {
   key: string
   value: unknown
@@ -290,6 +312,8 @@ const shape = (fields: Record<string, Check>): Check => (v) =>
   typeof v === 'object' && v !== null && Object.entries(fields).every(([k, check]) => check((v as Row)[k]))
 
 const foodWeight = shape({ grams: num, kcalPer100g: num, macrosPer100g: nullable(macros) })
+const noteSecret = shape({ salt: str, iterations: num, iv: str, data: str })
+const imageData: Check = (v) => v === '' || (typeof v === 'string' && v.startsWith('data:image/'))
 const weekday: Check = (v) => Number.isInteger(v) && Number(v) >= 0 && Number(v) <= 6
 
 /* ---------- Tables: a new module declares its own here ---------- */
@@ -447,10 +471,18 @@ export const TABLES = {
       tags: list(str),
       pinned: bool,
       reviewedAt: nullable(instant),
-      secret: nullable(shape({ salt: str, iterations: num, iv: str, data: str })),
+      secret: nullable(noteSecret),
       createdAt: instant,
       updatedAt: instant,
     }),
+  },
+  tags: {
+    indexes: 'id',
+    isValid: shape({ id, name: id, color: str, icon: nullable(str), createdAt: instant }),
+  },
+  noteImages: {
+    indexes: 'id, noteId',
+    isValid: shape({ id, noteId: str, data: imageData, secret: nullable(noteSecret), createdAt: instant }),
   },
   settings: { indexes: 'key', isValid: shape({ key: id }) },
   xpEvents: {

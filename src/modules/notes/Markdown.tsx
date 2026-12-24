@@ -1,15 +1,21 @@
-import { Fragment, useMemo } from 'react'
+import { createContext, Fragment, use, useMemo } from 'react'
+import type { OpenImage } from './images'
 import { parseBlocks, parseInline, type Block, type Inline, type ListItem } from './parseMarkdown'
 
+/** Undefined while they load. */
+const Images = createContext<OpenImage[] | undefined>(undefined)
+
 /** Shows Markdown as React elements, never as HTML, so nothing written in a note can run. */
-export function Markdown({ text, onToggleTask }: { text: string; onToggleTask: (line: number) => void }) {
+export function Markdown({ text, images, onToggleTask }: { text: string; images?: OpenImage[]; onToggleTask: (line: number) => void }) {
   const blocks = useMemo(() => parseBlocks(text), [text])
   return (
-    <div className="grid gap-3 leading-relaxed break-words">
-      {blocks.map((block, i) => (
-        <BlockView key={i} block={block} onToggleTask={onToggleTask} />
-      ))}
-    </div>
+    <Images value={images}>
+      <div className="grid gap-3 leading-relaxed break-words">
+        {blocks.map((block, i) => (
+          <BlockView key={i} block={block} onToggleTask={onToggleTask} />
+        ))}
+      </div>
+    </Images>
   )
 }
 
@@ -83,6 +89,14 @@ function Parts({ parts }: { parts: Inline[] }) {
   return parts.map((part, i) => <Fragment key={i}>{renderPart(part)}</Fragment>)
 }
 
+function Picture({ id, caption }: { id: string; caption: string }) {
+  const images = use(Images)
+  const image = images?.find((i) => i.id === id)
+  if (!images) return null
+  if (!image) return <span className="text-muted text-sm">(imagem não encontrada)</span>
+  return <img src={image.src} alt={caption || 'Imagem da nota'} className="bg-surface my-1 block max-h-[80dvh] max-w-full rounded-xl" />
+}
+
 function renderPart(part: Inline) {
   switch (part.type) {
     case 'text':
@@ -95,6 +109,8 @@ function renderPart(part: Inline) {
           <Parts parts={part.children} />
         </a>
       )
+    case 'image':
+      return <Picture id={part.id} caption={part.caption} />
     case 'mark':
       return (
         <mark className="bg-notes text-notes-ink rounded px-0.5">

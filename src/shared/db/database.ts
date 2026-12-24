@@ -10,9 +10,11 @@ import type {
   Meal,
   Night,
   Note,
+  NoteImage,
   Recipe,
   Setting,
   ShoppingItem,
+  Tag,
   Task,
   TaskRepeat,
   WaterEntry,
@@ -57,6 +59,8 @@ export class AppDatabase extends Dexie {
   declare essentialChecks: Table<EssentialCheck, string>
   declare nights: Table<Night, string>
   declare notes: Table<Note, string>
+  declare tags: Table<Tag, string>
+  declare noteImages: Table<NoteImage, string>
   declare settings: Table<Setting, string>
   declare xpEvents: Table<XpEvent, string>
 

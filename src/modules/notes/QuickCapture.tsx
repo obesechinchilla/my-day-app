@@ -3,7 +3,14 @@ import { normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
 import { Button, showToast, TextArea, TextField } from '@/shared/ui'
-import { addTag, collectTags, createNote, deleteNote, getNote, listNotes, noteText } from './data'
+import { addFiles, imagesIn } from './addFiles'
+import { addTag, createNote, getNote, noteText, returnToCapture } from './data'
+import { ImageField } from './ImageField'
+import { addImage, CAPTURE, listImages, removeImage } from './images'
+import { withoutImage } from './imageText'
+import { colorOf } from './tagColors'
+import { listTags } from './tags'
+import { TagSymbol } from './TagSymbol'
 
 const MAX_SUGGESTIONS = 8
 
@@ -13,34 +20,45 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
   const [tags, setTags, clearTags] = useDraft('notes.capture.tags', '')
   const [failed, setFailed] = useState(false)
   const saving = useRef(false)
-  const notes = useLiveQuery(listNotes)
-  const isEmpty = !text.trim() && !title.trim()
+  const known = useLiveQuery(listTags)
+  const images = useLiveQuery(() => listImages(CAPTURE)) ?? []
+  const isEmpty = !text.trim() && !title.trim() && !images.length
 
   const chosen = addTag([], tags)
   const used = new Set(chosen.map(normalize))
-  const suggestions = collectTags(notes ?? []).filter((tag) => !used.has(normalize(tag))).slice(0, MAX_SUGGESTIONS)
+  const suggestions = (known ?? []).filter((tag) => !used.has(normalize(tag.name))).slice(0, MAX_SUGGESTIONS)
 
   async function undoSave(id: string) {
     // The note may have been opened and edited in the meantime.
     const saved = await getNote(id)
     if (!saved) return
     if (saved.secret) return showToast('Esta nota foi travada. Para excluir, abra a nota.')
-    await deleteNote(id)
+    await returnToCapture(id)
     // What was typed since then stays: a title that has no place goes with the text.
     let kept = ''
     setTitle((now) => {
       if (now.trim()) kept = saved.title
       return now.trim() ? now : saved.title
     })
-    setText((now) => [noteText({ title: kept, body: saved.body }), now].filter(Boolean).join('\n\n'))
+    setText((now) => [noteText({ title: kept, body: withoutImage(saved.body) }), now].filter(Boolean).join('\n\n'))
     setTags((now) => addTag(saved.tags, now).join(', '))
+  }
+
+  const add = (files: File[]) =>
+    addFiles(files, async (src) => {
+      await addImage(CAPTURE, src)
+    })
+
+  async function remove(id: string) {
+    const undo = await removeImage(id)
+    if (undo) showToast('Imagem removida', { undo })
   }
 
   async function save() {
     if (isEmpty || saving.current) return
     saving.current = true
     try {
-      const note = await createNote(text, { title, tags: chosen })
+      const note = await createNote(text, { title, tags: chosen, captured: images.map((i) => i.id) })
       clearTitle('')
       clearText('')
       clearTags('')
@@ -76,7 +94,14 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
         value={text}
         error={failed ? 'Não foi possível salvar. O texto continua aqui, tente de novo.' : null}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const files = imagesIn(e.clipboardData)
+          if (!files.length) return
+          e.preventDefault()
+          void add(files)
+        }}
       />
+      <ImageField images={images} onAdd={add} onRemove={remove} />
       <TextField
         label="Tags (opcional), separadas por vírgula"
         hideLabel
@@ -88,7 +113,7 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
       />
       {suggestions.length > 0 && (
         <div role="group" aria-label="Tags que você já usa" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1">
-          {suggestions.map((tag) => (
+          {suggestions.map(({ name: tag, color, icon }) => (
             <button
               key={tag}
               type="button"
@@ -96,9 +121,10 @@ export function QuickCapture({ onDone }: { onDone: () => void }) {
               // Keeps the keyboard open.
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setTags(`${[...chosen, tag].join(', ')}, `)}
-              className="bg-notes text-notes-ink min-h-11 max-w-60 shrink-0 truncate rounded-full px-4 text-sm font-semibold"
+              className={`inline-flex min-h-11 max-w-60 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ${colorOf(color).soft}`}
             >
-              {tag}
+              <TagSymbol icon={icon} />
+              <span className="truncate">{tag}</span>
             </button>
           ))}
         </div>

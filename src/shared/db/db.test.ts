@@ -195,6 +195,23 @@ describe('migrations', () => {
     expect(parseBackup(file(8, { nights: [night] })).tables).toMatchObject({ nights: [night], essentials: [], essentialChecks: [] })
     expect(() => parseBackup(file(9, { essentials: [{ id: 'e', createdAt: at }] }))).toThrow(BackupError)
   })
+  it('adds the tables of tags and images to version 9', async () => {
+    const note = { id: 'n1', body: 'a', title: '', tags: ['arte'], pinned: false, reviewedAt: null, secret: null, createdAt: at, updatedAt: at }
+    const old = new AppDatabase('migration-10', MIGRATIONS.filter((m) => m.version <= 9))
+    await old.table('notes').add(note)
+    old.close()
+    const upgraded = new AppDatabase('migration-10')
+    expect(await upgraded.notes.toArray()).toEqual([note])
+    expect([await upgraded.tags.count(), await upgraded.noteImages.count()]).toEqual([0, 0])
+    upgraded.close()
+    await Dexie.delete('migration-10')
+
+    const file = (version: number, tables: object) => JSON.stringify({ format: 'daily-app-backup', schemaVersion: version, tables })
+    expect(parseBackup(file(9, { notes: [note] })).tables).toMatchObject({ notes: [note], tags: [], noteImages: [] })
+    const image = { id: 'i', noteId: 'n1', data: 'data:image/jpeg;base64,AA', secret: null, createdAt: at }
+    expect(parseBackup(file(10, { noteImages: [image] })).tables.noteImages).toEqual([image])
+    expect(() => parseBackup(file(10, { noteImages: [{ ...image, data: 'https://example.com/a.png' }] }))).toThrow(BackupError)
+  })
   it('ends with the indexes declared in TABLES', () => {
     const final = MIGRATIONS.reduce<Record<string, string | null>>((acc, m) => ({ ...acc, ...m.indexes }), { ...BASE_INDEXES })
     const declared = Object.fromEntries(Object.entries(TABLES).map(([name, t]) => [name, t.indexes]))

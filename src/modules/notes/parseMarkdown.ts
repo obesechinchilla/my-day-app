@@ -4,6 +4,7 @@ export type Inline =
   | { type: 'text' | 'code'; text: string }
   | { type: 'strong' | 'em' | 'del' | 'mark'; children: Inline[] }
   | { type: 'link'; href: string; children: Inline[] }
+  | { type: 'image'; id: string; caption: string }
 
 export interface ListItem {
   depth: number
@@ -119,6 +120,7 @@ const INLINE = new RegExp(
     /\[\[([^\]]+)\]\]/, // 10: link to another Obsidian note
     /\[([^\]]+)\]\(([^()\s]+(?:\([^()\s]*\)[^()\s]*)*)\)/, // 11, 12
     /(https?:\/\/[^\s<>]+)/, // 13
+    /!\[([^\]\n]*)\]\(imagem:([\w-]+)\)/, // 14, 15: image kept in the app
   ]
     .map((r) => r.source)
     .join('|'),
@@ -151,6 +153,7 @@ export function parseInline(text: string): Inline[] {
     const strong = m[4] ?? m[5]
     const em = m[8] ?? m[9]
     if (m[1] !== undefined) addText(m[1])
+    else if (m[15] !== undefined) parts.push({ type: 'image', id: m[15], caption: m[14]!.trim() })
     else if (m[3] !== undefined) parts.push({ type: 'code', text: m[3] })
     else if (strong !== undefined) parts.push({ type: 'strong', children: parseInline(strong) })
     else if (m[6] !== undefined) parts.push({ type: 'del', children: parseInline(m[6]) })
@@ -170,7 +173,7 @@ export function parseInline(text: string): Inline[] {
   return parts
 }
 
-const inlineText = (parts: Inline[]): string => parts.map((p) => ('text' in p ? p.text : inlineText(p.children))).join('')
+const inlineText = (parts: Inline[]): string => parts.map((p) => (p.type === 'image' ? p.caption || 'Imagem' : 'text' in p ? p.text : inlineText(p.children))).join('')
 
 /** Without the marks, one line for each line, for lists and searches. */
 export function plainText(markdown: string): string {

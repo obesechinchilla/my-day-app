@@ -1,9 +1,11 @@
-import { db, type Note, type NoteSecret } from '@/shared/db'
+import { db, type Note, type NoteImage, type NoteSecret } from '@/shared/db'
 import { recordAction, removeRecordEvents, restoreEvents } from '@/shared/gamification'
 import { nowIso } from '@/shared/lib/dates'
 import { newId } from '@/shared/lib/id'
 import { normalize } from '@/shared/lib/text'
 import { CREATE_NOTE } from './actions'
+import { CAPTURE } from './images'
+import { imageRef, imagesAsWords } from './imageText'
 import { plainText } from './parseMarkdown'
 import { decrypt, encrypt, type LockKey } from './secret'
 
@@ -25,16 +27,18 @@ export function normalizeTags(tags: string[]): string[] {
 /** Adds what was typed; commas separate tags. */
 export const addTag = (tags: string[], text: string) => normalizeTags([...tags, ...text.split(',')])
 
-/** Every tag in use, most used first. */
-export function collectTags(notes: Note[]): string[] {
+/** Every tag in use and in how many notes, most used first. */
+export function countTags(notes: Note[]): { tag: string; count: number }[] {
   const counts = new Map<string, { tag: string; count: number }>()
   for (const tag of notes.flatMap((n) => n.tags)) {
     const entry = counts.get(normalize(tag)) ?? { tag, count: 0 }
     entry.count++
     counts.set(normalize(tag), entry)
   }
-  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'pt-BR')).map((e) => e.tag)
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'pt-BR'))
 }
+
+export const collectTags = (notes: Note[]): string[] => countTags(notes).map((e) => e.tag)
 
 /* ---------- Reading ---------- */
 
@@ -84,7 +88,7 @@ export function findExcerpt(note: Note, query: string): { before: string; match:
 }
 
 /** Plain text to send to another app. */
-export const noteText = ({ title, body }: Pick<Note, 'title' | 'body'>): string => [title.trim(), body.trim()].filter(Boolean).join('\n\n')
+export const noteText = ({ title, body }: Pick<Note, 'title' | 'body'>): string => [title.trim(), imagesAsWords(body).trim()].filter(Boolean).join('\n\n')
 
 /** Characters Obsidian does not take in the name of a note. */
 const NOT_IN_NAMES = /[\\/:*?"<>|#^[\]]/g
@@ -97,20 +101,23 @@ export function obsidianUrl(note: Note): string {
   const heading = describeNote(note).heading.replace(NOT_IN_NAMES, ' ').replace(/\s+/g, ' ').trim()
   const name = Array.from(heading).slice(0, 80).join('')
   const tags = note.tags.map((tag) => `  - "${tag.replace(/["\\]/g, '').replace(/\s+/g, '-')}"\n`).join('')
-  const content = (tags && `---\ntags:\n${tags}---\n\n`) + note.body.trim()
+  const content = (tags && `---\ntags:\n${tags}---\n\n`) + imagesAsWords(note.body).trim()
   return `obsidian://new?name=${encode(name || 'Nota')}&content=${encode(content)}`
 }
 
 /* ---------- Writing ---------- */
 
-export async function createNote(text: string, more: Pick<NoteChanges, 'title' | 'tags'> = {}): Promise<Note> {
-  const body = text.trim()
+/** With `captured`, takes the images chosen in the quick capture along, after the text. */
+export async function createNote(text: string, more: Pick<NoteChanges, 'title' | 'tags'> & { captured?: string[] } = {}): Promise<Note> {
+  const captured = more.captured ?? []
+  const body = [text.trim(), ...captured.map(imageRef)].filter(Boolean).join('\n\n')
   const title = more.title?.trim() ?? ''
   if (!body && !title) throw new Error('A note needs text')
   const now = nowIso()
   const note: Note = { id: newId(), body, title, tags: normalizeTags(more.tags ?? []), pinned: false, reviewedAt: null, secret: null, createdAt: now, updatedAt: now }
-  await db.transaction('rw', db.notes, db.xpEvents, async () => {
+  await db.transaction('rw', db.notes, db.noteImages, db.xpEvents, async () => {
     await db.notes.add(note)
+    for (const id of captured) await db.noteImages.update(id, { noteId: note.id })
     await recordAction(CREATE_NOTE, note.id)
   })
   return note
@@ -166,17 +173,23 @@ export function updateLockedNote(id: string, { body, ...rest }: NoteChanges, key
   })
 }
 
-/** Changes the note between locked and not, starting over if its text changes meanwhile. */
-function convert(id: string, change: (note: Note) => Promise<Pick<Note, 'body' | 'secret'> | null>): Promise<void> {
+const imagesOf = (noteId: string) => db.noteImages.where('noteId').equals(noteId)
+
+/** Changes the note between locked and not, starting over if its text or images change meanwhile. */
+function convert(id: string, change: (note: Note, images: NoteImage[]) => Promise<(Pick<Note, 'body' | 'secret'> & { images: NoteImage[] }) | null>): Promise<void> {
   return inOrder(async () => {
     for (let saved = false; !saved; ) {
       const note = await db.notes.get(id)
-      const next = note && (await change(note))
+      const images = await imagesOf(id).toArray()
+      const next = note && (await change(note, images))
       if (!next) return
-      saved = await db.transaction('rw', db.notes, async () => {
+      saved = await db.transaction('rw', db.notes, db.noteImages, async () => {
         const now = await db.notes.get(id)
         if (now?.body !== note.body || now.secret?.data !== note.secret?.data) return !now
-        await db.notes.update(id, next)
+        const isSame = (await imagesOf(id).primaryKeys()).join() === images.map((i) => i.id).join()
+        if (!isSame) return false
+        await db.notes.update(id, { body: next.body, secret: next.secret })
+        await db.noteImages.bulkPut(next.images)
         return true
       })
     }
@@ -184,22 +197,49 @@ function convert(id: string, change: (note: Note) => Promise<Pick<Note, 'body' |
 }
 
 export const lockNote = (id: string, key: LockKey) =>
-  convert(id, async ({ body, secret }) => (secret ? null : { body: '', secret: await encrypt(key, body) }))
+  convert(id, async ({ body, secret }, images) =>
+    secret
+      ? null
+      : {
+          body: '',
+          secret: await encrypt(key, body),
+          images: await Promise.all(images.map(async (i) => (i.secret ? i : { ...i, data: '', secret: await encrypt(key, i.data) }))),
+        },
+  )
 
 export const unlockNote = (id: string, key: LockKey) =>
-  convert(id, async ({ secret }) => secret && { body: await decrypt(key, secret), secret: null })
+  convert(
+    id,
+    async ({ secret }, images) =>
+      secret && {
+        body: await decrypt(key, secret),
+        secret: null,
+        images: await Promise.all(images.map(async (i) => (i.secret ? { ...i, data: await decrypt(key, i.secret), secret: null } : i))),
+      },
+  )
 
 /** Returns the function that undoes it, or null when it was already gone. */
 export async function deleteNote(id: string): Promise<(() => Promise<void>) | null> {
-  return db.transaction('rw', db.notes, db.xpEvents, async () => {
+  return db.transaction('rw', db.notes, db.noteImages, db.xpEvents, async () => {
     const note = await db.notes.get(id)
     if (!note) return null
+    const images = await imagesOf(id).toArray()
     await db.notes.delete(id)
+    await imagesOf(id).delete()
     const events = await removeRecordEvents(id)
     return () =>
-      db.transaction('rw', db.notes, db.xpEvents, async () => {
+      db.transaction('rw', db.notes, db.noteImages, db.xpEvents, async () => {
         await db.notes.put(note)
+        await db.noteImages.bulkPut(images)
         await restoreEvents(events)
       })
+  })
+}
+
+/** Undo of the quick capture: the note goes away and its images wait there for the next one. */
+export function returnToCapture(id: string): Promise<void> {
+  return db.transaction('rw', db.notes, db.noteImages, db.xpEvents, async () => {
+    await imagesOf(id).modify({ noteId: CAPTURE })
+    await deleteNote(id)
   })
 }
