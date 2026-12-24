@@ -7,16 +7,21 @@ import { canKeepScreenOn, useScreenOn } from '@/shared/lib/useScreenOn'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, PageHeader, PencilIcon, Sheet, showToast, TrashIcon } from '@/shared/ui'
 import { BatchList } from './BatchList'
+import { scaleRecipe, useCooking } from './cooking'
+import { CookingIngredients } from './CookingIngredients'
 import { kcalByWeight } from './data'
 import { showMealSaved } from './feedback'
 import { PortionTotals } from './PortionTotals'
 import { deleteRecipe, eatFromRecipe, MAX_SERVINGS, portionOf, prepareBatch } from './recipes'
-import { addRecipesToShopping, formatGrams } from './shopping'
+import { addRecipesToShopping } from './shopping'
 import { Stepper } from './Stepper'
 
 export function RecipeScreen({ recipe }: { recipe: Recipe }) {
   const today = useToday()
   const [preparing, setPreparing] = useState(false)
+  const cooking = useCooking(recipe.id)
+  /** In the amount being made. The calories of a portion are the same. */
+  const scaled = scaleRecipe(recipe, cooking.times)
   // Read with the hands in the dough.
   useScreenOn(true)
 
@@ -30,7 +35,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
 
   async function shop() {
     if (isRepeatTap(`calories.shop:${recipe.id}`)) return
-    showToast('Ingredientes na lista de compras', { undo: await addRecipesToShopping([{ recipe, times: 1 }]) })
+    showToast('Ingredientes na lista de compras', { undo: await addRecipesToShopping([{ recipe: scaled, times: 1 }]) })
   }
 
   async function remove() {
@@ -46,7 +51,7 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
           <PencilIcon size={22} />
         </Link>
       </PageHeader>
-      <PortionTotals portion={portionOf(recipe)} ingredients={recipe.ingredients} />
+      <PortionTotals portion={portionOf(recipe)} ingredients={scaled.ingredients} />
       <div className="mt-3 grid gap-2">
         <Button onClick={() => setPreparing(true)}>Preparei marmitas</Button>
         <Button variant="secondary" onClick={eat}>
@@ -57,28 +62,15 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
         </Button>
       </div>
       <BatchList day={today} recipeId={recipe.id} />
-      <section aria-labelledby="ingredients" className="mt-6">
-        <h2 id="ingredients" className="mb-2 text-lg font-bold">
-          Ingredientes
-        </h2>
-        <ul className="bg-surface rounded-card divide-line divide-y px-4">
-          {recipe.ingredients.map((i) => (
-            <li key={i.id} className="flex items-baseline justify-between gap-3 py-3">
-              <span className="min-w-0 break-words">{i.name}</span>
-              <span className="shrink-0 font-semibold tabular-nums">{formatGrams(i.grams)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-muted mt-2 text-sm">
-          Rende {plural(recipe.servings, 'porção', 'porções')}
-          {recipe.cookedGrams !== null && `, ${formatGrams(recipe.cookedGrams)} depois de pronto`}.
-        </p>
-      </section>
+      <CookingIngredients recipe={recipe} cooking={cooking} />
       {recipe.instructions && (
         <section aria-labelledby="instructions" className="mt-6">
           <h2 id="instructions" className="mb-2 text-lg font-bold">
             Modo de preparo
           </h2>
+          {cooking.times !== 1 && /\d/.test(recipe.instructions) && (
+            <p className="text-muted mb-2 text-sm">Os pesos escritos abaixo são os da receita original.</p>
+          )}
           <p className="leading-relaxed break-words whitespace-pre-wrap">{recipe.instructions}</p>
         </section>
       )}
@@ -86,21 +78,36 @@ export function RecipeScreen({ recipe }: { recipe: Recipe }) {
       <Button variant="ghost" icon={TrashIcon} className="mt-6 w-full" onClick={remove}>
         Excluir receita
       </Button>
-      {preparing && <PrepareSheet recipe={recipe} onClose={() => setPreparing(false)} />}
+      {preparing && <PrepareSheet recipe={recipe} usual={scaled.servings} onSaved={cooking.restart} onClose={() => setPreparing(false)} />}
     </div>
   )
 }
 
-function PrepareSheet({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
-  const [servings, setServings] = useState(recipe.servings)
+interface PrepareSheetProps {
+  recipe: Recipe
+  /** Portions of the amount being made. */
+  usual: number
+  /** Returns its undo. */
+  onSaved: () => () => void
+  onClose: () => void
+}
+
+function PrepareSheet({ recipe, usual, onSaved, onClose }: PrepareSheetProps) {
+  const [servings, setServings] = useState(usual)
   const [saving, setSaving] = useState(false)
 
   async function save() {
     setSaving(true)
     try {
       const undo = await prepareBatch(recipe, servings)
+      const undoRestart = onSaved()
       onClose()
-      showToast(`${plural(servings, 'marmita pronta', 'marmitas prontas')}`, { undo })
+      showToast(`${plural(servings, 'marmita pronta', 'marmitas prontas')}`, {
+        undo: async () => {
+          await undo()
+          undoRestart()
+        },
+      })
     } finally {
       setSaving(false)
     }

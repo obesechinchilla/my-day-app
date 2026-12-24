@@ -77,6 +77,7 @@ O armazenamento pode encher ou o celular pode fechar o banco. Uma gravação que
 - Em lista onde a linha marcada sai do lugar, use `isTapOnNextRow`: sem isso, o toque duplo marca também a de baixo.
 - Campo com `inputMode` numérico já seleciona o valor ao receber foco, então digitar substitui.
 - Tela que deve reabrir onde parou, vinda de qualquer lugar: `keepPlace(rota, true)`, e `false` quando deixar de valer.
+- Tela usada com as mãos ocupadas: `useScreenOn(true)` não deixa o celular apagar.
 - Painel com `{open && <Sheet ...>}`; o campo que recebe foco leva `data-autofocus`.
 - Em `TodaySummary`, o cartão inteiro já é um link. Botões dentro dele precisam de `relative z-10`.
 - Textos curtos, em português do Brasil, sem culpa nem julgamento e sem travessão.
