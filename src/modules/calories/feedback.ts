@@ -1,6 +1,7 @@
 import { addDays, formatDay, today, type Day } from '@/shared/lib/dates'
+import { formatNumber } from '@/shared/lib/text'
 import { showToast } from '@/shared/ui'
-import { deleteMeal } from './data'
+import { deleteMeal, deleteMeals, totalKcal } from './data'
 
 /** Completes "feita ..." and "registrado ...": "hoje", "ontem" or "em seg., 21 de dez." */
 export function onDay(day: Day, reference: Day = today()): string {
@@ -12,8 +13,23 @@ export function onDay(day: Day, reference: Day = today()): string {
 /** "Registrado", with the day when it is not today, so nothing goes unnoticed to another day. */
 export const registered = (word: string, day: Day): string => (day === today() ? word : `${word} ${onDay(day)}`)
 
-/** Says that a meal was saved and offers undo. `left` is what remains of its batch; null without one. */
-export function showMealSaved(day: Day, { mealId, name, left }: { mealId: string; name: string; left: number | null }) {
+const PLATE = 'calories.plate'
+
+/** Says that a meal was saved and offers undo. `left` is what remains of its batch; null without one. With `isFirst`, the message of the foods added to it takes its place. */
+export function showMealSaved(day: Day, { mealId, name, left }: { mealId: string; name: string; left: number | null }, isFirst = false) {
   const rest = left === null ? '' : left === 0 ? '. Era a última porção' : `. ${left === 1 ? 'Resta' : 'Restam'} ${left}`
-  showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId) })
+  showToast(`${registered('Registrado', day)}: ${name}${rest}`, { undo: () => deleteMeal(mealId), ...(isFirst && { group: PLATE }) })
+}
+
+/** One food of a meal registered as several. */
+export interface PlateItem {
+  mealId: string
+  name: string
+  kcal: number
+}
+
+/** Like `showMealSaved`, for foods registered one after the other: a single message, whose undo takes them all back. */
+export function showPlateSaved(day: Day, items: PlateItem[]) {
+  const text = `${registered('Registrados', day)}: ${items.length} alimentos, ${formatNumber(totalKcal(items))} kcal`
+  showToast(text, { undo: () => deleteMeals(items.map((i) => i.mealId)), group: PLATE })
 }

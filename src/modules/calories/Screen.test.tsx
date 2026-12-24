@@ -285,3 +285,56 @@ it('repeats a usual meal with one tap from the summary, until something is typed
   await user.click(await button('Desfazer'))
   await waitFor(async () => expect(await listMeals(today())).toEqual([]))
 })
+
+it('registers several foods without closing the panel, and takes them all back with one undo', async () => {
+  render(<Page />)
+  await user.click(await button('Registrar refeição'))
+  fireEvent.change(screen.getByLabelText('Horário'), { target: { value: '00:01' } })
+  await user.type(screen.getByLabelText('Nome (opcional)'), 'Arroz')
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '200')
+  await user.click(await button('Salvar e adicionar outro'))
+  await waitFor(() => expect(screen.getByLabelText('Nome (opcional)')).toHaveValue(''))
+  expect(screen.getByLabelText('Nome (opcional)')).toHaveFocus()
+  expect(screen.getByLabelText('Calorias (kcal)')).toHaveValue('')
+  const panel = within(screen.getByRole('dialog'))
+  expect(panel.getByRole('status')).toHaveTextContent('Já registrado: Arroz 200 kcal')
+  // Nothing typed yet: there is only the way out.
+  expect(panel.getByRole('button', { name: 'Concluir' })).toBeInTheDocument()
+  expect(panel.getByRole('button', { name: 'Salvar e adicionar outro' })).toBeDisabled()
+
+  await user.type(screen.getByLabelText('Nome (opcional)'), 'Frango')
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '150{Enter}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect((await listMeals(today())).map((m) => [m.name, m.kcal, m.time])).toEqual([['Arroz', 200, '00:01'], ['Frango', 150, '00:01']])
+  expect(await listEvents()).toHaveLength(2)
+
+  expect(await screen.findByText('Registrados: 2 alimentos, 350 kcal')).toBeInTheDocument()
+  // One message only: an undo of the first food alone would be confusing.
+  await user.click(await button('Desfazer'))
+  await waitFor(async () => expect(await listMeals(today())).toEqual([]))
+  expect(await listEvents()).toEqual([])
+})
+
+it('leaves after the last food without asking for another, and keeps no draft', async () => {
+  render(<Page />)
+  await user.click(await button('Registrar refeição'))
+  await user.type(screen.getByLabelText('Calorias (kcal)'), '200')
+  await user.click(await button('Salvar e adicionar outro'))
+  await user.click(await button('Concluir'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await listMeals(today())).toHaveLength(1)
+  await user.click(await button('Registrar refeição'))
+  expect(screen.getByLabelText('Calorias (kcal)')).toHaveValue('')
+  expect(screen.queryByText(/Já registrado/)).not.toBeInTheDocument()
+})
+
+it('keeps what was typed when the food could not be saved', async () => {
+  render(<Page />)
+  await user.click(await button('Registrar refeição'))
+  await user.type(screen.getByLabelText('Nome (opcional)'), 'Arroz')
+  await user.click(await button('Salvar e adicionar outro'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Digite as calorias')
+  expect(screen.getByLabelText('Calorias (kcal)')).toHaveFocus()
+  expect(screen.getByLabelText('Nome (opcional)')).toHaveValue('Arroz')
+  expect(await listMeals(today())).toEqual([])
+})

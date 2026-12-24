@@ -203,6 +203,13 @@ export async function deleteMeal(id: string): Promise<(() => Promise<void>) | nu
   })
 }
 
+/** For the undo of several registered together. */
+export function deleteMeals(ids: string[]): Promise<void> {
+  return db.transaction('rw', db.meals, db.xpEvents, async () => {
+    for (const id of ids) await deleteMeal(id)
+  })
+}
+
 /** Null when no goal is set. */
 export const getGoal = () => getSetting<number | null>(GOAL_KEY, null)
 

@@ -5,14 +5,18 @@ import { formatDay, isDay, nowTime, type Day } from '@/shared/lib/dates'
 import { decimalText, formatNumber, normalize } from '@/shared/lib/text'
 import { useDraft } from '@/shared/lib/useDraft'
 import { useLiveQuery } from '@/shared/lib/useLiveQuery'
+import { isRepeatTap } from '@/shared/lib/tapGuard'
 import { useToday } from '@/shared/lib/useToday'
 import { Button, RepeatIcon, Sheet, showToast, TextField, TrashIcon, UnsavedEdits } from '@/shared/ui'
-import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, updateMeal } from './data'
+import { addMeal, deleteMeal, kcalByWeight, macrosByWeight, MAX_KCAL, mealsForNow, parseKcal, recentMeals, totalKcal, updateMeal } from './data'
 import { FoodSource, FoodSuggestions, goOnEnter, readWeight, WeightFields, type FoodError } from './FoodFields'
 import { focusWeight } from './focusWeight'
-import { showMealSaved } from './feedback'
+import { showMealSaved, showPlateSaved, type PlateItem } from './feedback'
 import { MacroList } from './MacroList'
 import { repeatMeal } from './recipes'
+
+/** Value of the button that saves and goes on to another food. */
+const MORE = 'more'
 
 const MODES = [[false, 'Total'], [true, 'Por peso']] as const
 
@@ -47,6 +51,9 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
   const draft = { ...initial, ...stored, timeDay: day, ...(meal || stored.timeDay === day ? {} : { time: '' }) }
   const [openedAt] = useState(nowTime)
   const [error, setError] = useState<FoodError | { field: 'kcal'; message: string } | null>(null)
+  /** Foods of this meal already registered, while more are added. */
+  const [plate, setPlate] = useState<PlateItem[]>([])
+  const nameField = useRef<HTMLInputElement>(null)
   const kcalField = useRef<HTMLInputElement>(null)
   const gramsField = useRef<HTMLInputElement>(null)
   const per100Field = useRef<HTMLInputElement>(null)
@@ -70,7 +77,10 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
           .slice(0, 3)
   const usual = useLiveQuery(() => (canRepeat ? mealsForNow(3) : Promise.resolve([]))) ?? []
   // Past midnight, the current time would no longer be of that day.
-  const showsUsual = !typed && !draft.kcal && !draft.byWeight && day === today && usual.length > 0
+  const showsUsual = !plate.length && !typed && !draft.kcal && !draft.byWeight && day === today && usual.length > 0
+
+  /** Some foods were registered and no other was started: there is nothing left to save. */
+  const isDone = plate.length > 0 && !typed && !draft.kcal && !draft.grams && !draft.per100
 
   async function repeat(chosen: Meal) {
     if (saving.current) return
@@ -92,6 +102,10 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
   async function save(event: FormEvent) {
     event.preventDefault()
     if (saving.current) return
+    if (isDone) return finish()
+    const addsMore = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === MORE
+    // A second tap would find the fields already empty.
+    if (addsMore && isRepeatTap('calories.add-more')) return
     if (draft.byWeight && 'error' in read) {
       setError(read.error)
       return (read.error.field === 'grams' ? gramsField : per100Field).current?.focus()
@@ -100,15 +114,27 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
       setError({ field: 'kcal', message: `Digite as calorias, de 0 a ${formatNumber(MAX_KCAL)}.` })
       return kcalField.current?.focus()
     }
+    // Inside the tap, so the phone keeps the keyboard open for the next food.
+    if (addsMore) nameField.current?.focus()
     saving.current = true
     try {
       const input = { name: draft.name, kcal: kcal ?? 0, weight: draft.byWeight ? weight : null, time: draft.time || openedAt }
       const moved = meal && isDay(draft.day) && draft.day <= today && draft.day !== meal.day ? draft.day : undefined
       if (meal) await updateMeal(meal.id, input, moved)
       const added = meal ? null : await addMeal(day, input)
+      if (added) {
+        const item = { mealId: added, name: draft.name.trim() || 'Refeição', kcal: weight && draft.byWeight ? kcalByWeight(weight) : input.kcal }
+        const items = [...plate, item]
+        // The new row may be out of sight, and after some meals there is no XP to show that it was saved.
+        if (items.length > 1) showPlateSaved(day, items)
+        else showMealSaved(day, { ...item, left: null }, addsMore)
+        if (addsMore) {
+          setPlate(items)
+          // The next one was eaten at the same time.
+          return clearDraft({ ...initial, time: draft.time })
+        }
+      }
       finish()
-      // The new row may be out of sight, and after some meals there is no XP to show that it was saved.
-      if (added) showMealSaved(day, { mealId: added, name: draft.name.trim() || 'Refeição', left: null })
       if (moved) showToast(`Refeição passada para ${formatDay(moved, today).toLowerCase()}`)
     } finally {
       saving.current = false
@@ -157,6 +183,18 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
             onRestore={setDraft}
           />
         )}
+        {!meal && (
+          <div role="status" className={plate.length ? 'bg-calories text-calories-ink flex items-baseline justify-between gap-3 rounded-2xl px-4 py-3' : 'sr-only'}>
+            {plate.length > 0 && (
+              <>
+                <p className="line-clamp-3 min-w-0 text-sm font-medium break-words">
+                  <span className="font-bold">Já registrado:</span> {plate.map((item) => item.name).join(', ')}
+                </p>{' '}
+                <p className="shrink-0 font-bold tabular-nums">{formatNumber(totalKcal(plate))} kcal</p>
+              </>
+            )}
+          </div>
+        )}
         <fieldset className="bg-surface grid grid-cols-2 rounded-full p-1">
           <legend className="sr-only">Como informar as calorias</legend>
           {MODES.map(([byWeight, label]) => (
@@ -181,6 +219,7 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
         </fieldset>
         <div>
           <TextField
+            ref={nameField}
             label="Nome (opcional)"
             placeholder={draft.byWeight ? 'Ex.: arroz' : 'Refeição'}
             enterKeyHint={pending ? 'next' : 'done'}
@@ -288,7 +327,14 @@ export function MealSheet({ day, meal, canRepeat = false, onClose }: MealSheetPr
           <TextField label="Dia" type="date" required max={today} value={draft.day} onChange={(e) => setDraft({ ...draft, day: e.target.value })} />
         )}
         {draft.byWeight && macros && <MacroList macros={macros} label="Macros calculados" />}
-        <Button type="submit">Salvar</Button>
+        <div className="grid gap-2">
+          <Button type="submit">{isDone ? 'Concluir' : 'Salvar'}</Button>
+          {!meal && (
+            <Button type="submit" value={MORE} variant="secondary" disabled={isDone}>
+              Salvar e adicionar outro
+            </Button>
+          )}
+        </div>
         {draft.byWeight && <FoodSource />}
         {meal && (
           <Button variant="ghost" icon={TrashIcon} onClick={() => remove(meal.id)}>

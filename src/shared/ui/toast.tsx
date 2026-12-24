@@ -28,20 +28,30 @@ export const clearToasts = () => store.set([])
 
 const remove = (id: number) => store.set(store.get().filter((t) => t.id !== id))
 
+const COVERED_CHECK_MS = 500
+
 function ToastItem({ toast: { id, message, undo, waits }, latest }: { toast: Toast; latest: boolean }) {
   useEffect(() => {
+    const time = undo ? 8000 : 3500
+    let wasCovered = false
     const close = () => {
-      // An open panel covers what is behind it: the message waits until it can be reached.
-      if ((undo || waits) && document.querySelector('dialog[open]')) timer = setTimeout(close, 3000)
-      else remove(id)
+      // An open panel covers what is behind it: the message waits until it can be reached, and only then its time counts.
+      if ((undo || waits) && document.querySelector('dialog[open]')) {
+        wasCovered = true
+        timer = setTimeout(close, COVERED_CHECK_MS)
+      } else if (wasCovered) {
+        wasCovered = false
+        timer = setTimeout(close, time)
+      } else remove(id)
     }
-    let timer = setTimeout(close, undo ? 8000 : 3500)
+    let timer = setTimeout(close, time)
     return () => clearTimeout(timer)
   }, [id, undo, waits])
 
   return (
-    <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md items-center gap-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
-      <span className="line-clamp-3 min-w-0 py-2 pr-2 text-sm font-medium break-words">{message}</span>
+    <div className="animate-rise bg-ink text-canvas pointer-events-auto flex min-h-14 max-w-md flex-wrap items-center justify-end gap-x-1 rounded-2xl py-1 pr-1.5 pl-4 shadow-lg">
+      {/* With very large text, "Desfazer" goes to its own line instead of off the screen. */}
+      <span className="line-clamp-3 min-w-20 grow basis-20 py-2 pr-2 text-sm font-medium break-words">{message}</span>
       {undo && (
         <button
           type="button"

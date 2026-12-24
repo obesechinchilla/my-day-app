@@ -38,7 +38,10 @@ it('waits for an open panel before an undo goes away', () => {
   wait(12_000)
   expect(screen.getByText('Nota excluída')).toBeInTheDocument()
   document.querySelector('dialog')!.removeAttribute('open')
-  wait(3000)
+  // Only now it can be reached.
+  wait(7000)
+  expect(screen.getByText('Nota excluída')).toBeInTheDocument()
+  wait(2000)
   expect(screen.queryByText('Nota excluída')).not.toBeInTheDocument()
 })
 
@@ -74,6 +77,8 @@ it('keeps an important message until the open panel closes', () => {
   expect(screen.getByText('Descanso concluído')).toBeInTheDocument()
   dialog.remove()
   wait(3000)
+  expect(screen.getByText('Descanso concluído')).toBeInTheDocument()
+  wait(1500)
   expect(screen.queryByText('Descanso concluído')).not.toBeInTheDocument()
 })
 
